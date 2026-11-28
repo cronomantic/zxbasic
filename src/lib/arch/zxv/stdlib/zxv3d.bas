@@ -129,6 +129,18 @@ function PROJECT3D(x as Fixed, y as Fixed, z as Fixed) as UByte
     end asm
 end function
 
+REM POINT3D(x, y, z): like PROJECT3D, with the camera of the last BEGIN3D
+REM (it does not work out its matrix again): faster, for many points (stars,
+REM dust, shots). Before any BEGIN3D, the same as PROJECT3D
+function POINT3D(x as Fixed, y as Fixed, z as Fixed) as UByte
+    asm
+    lw a0, 8(s0)
+    lw a1, 12(s0)
+    lw a2, 16(s0)
+    zxb_ccall zxb_point3d
+    end asm
+end function
+
 function PROJ3DX() as Integer
     asm
     zxb_ccall zxb_proj3d_x

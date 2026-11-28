@@ -4,7 +4,7 @@
  * Opcional: añade $(SDK)/lib/input.c a tu programa.
  *
  * Lee el mapa de teclas mantenidas (ZXV_I_KEYMAP, un bit por código HID) y
- * el mando (ZXV_I_JOY0/1) directamente, sin llamadas a la ROM.
+ * los mandos (de ZXV_I_JOY0 a ZXV_I_JOY3) directamente, sin llamadas a la ROM.
  */
 #include "zxv_input.h"
 

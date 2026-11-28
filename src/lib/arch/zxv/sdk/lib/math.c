@@ -112,9 +112,11 @@ int32_t zxv_atan2(int32_t y, int32_t x)
 
 uint32_t zxv_isqrt(uint32_t v)
 {
-    uint32_t r = 0, b = 1u << 30;
-    while (b > v)
-        b >>= 2;
+    if (!v)
+        return 0;
+    /* Desde la potencia de 4 más alta que no pasa de v (con clz, una
+     * instrucción en la máquina, en vez de buscarla de 4 en 4). */
+    uint32_t r = 0, b = 1u << ((31 - __builtin_clz(v)) & ~1);
     while (b) {
         if (v >= r + b) {
             v -= r + b;
@@ -131,9 +133,7 @@ uint32_t zxv_isqrt64(uint64_t v)
 {
     if (v <= 0xFFFFFFFFu)
         return zxv_isqrt((uint32_t)v);
-    uint64_t r = 0, b = 1ull << 62;
-    while (b > v)
-        b >>= 2;
+    uint64_t r = 0, b = 1ull << ((63 - __builtin_clzll(v)) & ~1);
     while (b) {
         if (v >= r + b) {
             v -= r + b;

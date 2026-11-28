@@ -585,10 +585,14 @@ void zxb_wireframe3d(int colour)
     zxv_3d_wireframe(colour);
 }
 
+/* Whether BEGIN3D has started a frame: POINT3D uses its camera */
+static int begun3d;
+
 void zxb_begin3d(void)
 {
     zxv_camera c = camera3d();
     zxv_3d_begin(&c);
+    begun3d = 1;
 }
 
 /* ADD3D(m, x, y, z, yaw, pitch, roll, scale): the faces seen, or -1 if they
@@ -619,6 +623,16 @@ int zxb_project3d(int32_t x, int32_t y, int32_t z)
     zxv_camera c = camera3d();
     zxv_vec3 p = { x, y, z };
     return zxv_3d_project(&c, p, &proj3d.x, &proj3d.y, &proj3d.scale);
+}
+
+/* POINT3D(x, y, z): like PROJECT3D, with the camera of the last BEGIN3D and
+ * without working out its matrix again (before any BEGIN3D, as PROJECT3D) */
+int zxb_point3d(int32_t x, int32_t y, int32_t z)
+{
+    if (!begun3d)
+        return zxb_project3d(x, y, z);
+    zxv_vec3 p = { x, y, z };
+    return zxv_3d_point(p, &proj3d.x, &proj3d.y, &proj3d.scale);
 }
 
 int zxb_proj3d_x(void) { return proj3d.x; }

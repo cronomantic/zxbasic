@@ -10,6 +10,12 @@ BEGIN3D: PRINT " "; ADD3D(0, 0, 0, 0, 8192);
 BEGIN3D: PRINT " "; ADD3D(0, 0, 0, 0, 8192, 5461)
 
 PRINT PROJECT3D(0, 0, 0); " "; PROJ3DX(); " "; PROJ3DY(); " "; PROJ3DSCALE(); " "; PROJECT3D(0, 0, -6)
+REM POINT3D: the camera of the last BEGIN3D, not the CAMERA3D after it
+CAMERA3D 1, 0, -5
+PRINT POINT3D(0, 0, 0); " "; PROJ3DX(); " "; PROJ3DY(); " "; PROJ3DSCALE(); " "; POINT3D(0, 0, -6);
+PRINT " "; PROJECT3D(0, 0, 0); " "; PROJ3DX();
+BEGIN3D: PRINT " "; POINT3D(0, 0, 0); " "; PROJ3DX()
+CAMERA3D 0, 0, -5
 
 SUB scene(scale AS Fixed)
     BOX 0, 0, 0, 256, 192

@@ -35,6 +35,7 @@ that has it.
 | v1.19.0-zxv.6 | `--embed`; the `EXT:` drive (`V Disk error (no server for EXT:)`); `.zxm` and VGM music; `SAMPLELOAD`, `SAMPLE`, `SAMPLESTOP`, `SAMPLEPLAYING` | 0.7.0 or later (the samples, 0.10.0) |
 | v1.19.0-zxv.7 | `--code-bank`; tile maps (`TILE`... `CELL`); mode 7 (`TEXTURE`, `FLOOR`, `FLOORMAP`, `ROTATE`, `ROTATEMAP`); `PATTERN`, `PATTERNBITS`; the libraries of the ZX-V SDK in BASIC (`zxvinput.bas`... `zxv3d.bas`); 244 KB of user RAM | 0.7.0 or later; some parts, 0.11.0 or later (below) |
 | v1.19.0-zxv.8 | Four joysticks: `JOY(n)` from 0 to 3 and four players in `zxvinput.bas` (`CTRLPAD` from -1 to 3); `JOY` with fire 4, L and R (512, 1024, 2048); 240 KB of user RAM (the memory map of ZX-V 0.12.0) | 0.7.0 or later; joysticks 2 and 3 and fire 4, L and R, 0.12.0 or later (before, 0) |
+| v1.19.0-zxv.9 | `POINT3D`; the 3D of `zxv3d.bas` faster (ZX-V D130); `DECAL3D` faces go just after the face before them | 0.7.0 or later; some parts, 0.11.0 or later |
 
 A `.zxv` made with v1.19.0-zxv.4 or older does not load in ZX-V 0.7.0 or
 later (the header of the programs grew): compile it again.
@@ -3921,7 +3922,11 @@ plain.
 
 **Constants:** the options of a face, for [MAT3D](#mat3d): `TWOSIDED3D` 256
 (seen from both sides), `FLAT3D` 512 (always the dark colour, no light),
-`DECAL3D` 1024 (stuck on top of another face: a door on a wall).
+`DECAL3D` 1024 (stuck on top of another face: a door on a wall). A face with
+`DECAL3D` is drawn just after the face before it in the model, so put it
+right after its own face (`obj2c.py` already does; before v1.19.0-zxv.9 it
+went by its nearest vertex, and on the far half of a sloping face it could
+end up hidden).
 
 ##### MAT3D
 
@@ -4148,14 +4153,36 @@ PROJ3DY()                 ' gives Integer
 PROJ3DSCALE()             ' gives Fixed
 ```
 
-What the last `PROJECT3D` that gave 1 worked out: the pixel, and the pixels
-a unit measures there.
+What the last `PROJECT3D` or `POINT3D` that gave 1 worked out: the pixel,
+and the pixels a unit measures there.
 
 **Errors:** none.
 
 **Example:** see [PROJECT3D](#project3d).
 
 **Since:** v1.19.0-zxv.7.
+
+##### POINT3D
+
+```
+POINT3D(x, y, z)          ' x, y, z Fixed; gives UByte
+```
+
+Like [PROJECT3D](#project3d), but with the camera of the last `BEGIN3D`,
+without working out its matrix again: faster, for many points in a frame
+(stars, dust, shots). A `CAMERA3D` after the `BEGIN3D` does not change it
+until the next `BEGIN3D`. Before any `BEGIN3D`, it is the same as
+`PROJECT3D`.
+
+**Returns:** 1 if the point is in front of the camera (and then `PROJ3DX`,
+`PROJ3DY` and `PROJ3DSCALE`), or 0.
+
+**Errors:** none.
+
+**Example:** after `BEGIN3D`, `IF POINT3D(sx(i), sy(i), sz(i)) THEN SPRITE i, PROJ3DX(), PROJ3DY()`
+for each star `i`.
+
+**Since:** v1.19.0-zxv.9.
 
 #### zxvmath.bas
 

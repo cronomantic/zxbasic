@@ -1,5 +1,5 @@
 /*
- * zxv.h - Direcciones y constantes de la máquina ZX-V (spec v0.2).
+ * zxv.h - Direcciones y constantes de la máquina ZX-V (spec v0.3).
  *
  * Única fuente de verdad compartida por la ROM, el SDK y el emulador.
  * Solo contiene #define, así que sirve tanto en C (anfitrión y RISC-V) como
@@ -10,7 +10,7 @@
 #ifndef ZXV_H
 #define ZXV_H
 
-#define ZXV_SPEC_VERSION        0x00000002u     /* 0.2: PROG_FILE y PROG_CRC (D109) */
+#define ZXV_SPEC_VERSION        0x00000003u     /* 0.3: JOY2, JOY3, fuego 4, L y R (D123) */
 
 /* --- Mapa de memoria (spec §3) ------------------------------------------ */
 #define ZXV_FLASH_BASE          0x10000000u
@@ -435,7 +435,8 @@
 #define ZXV_API_DIR_CLOSE       30
 #define ZXV_API_ZXV_EXEC        31
 
-/* Gráficos para juegos (spec §7.8); 32-63 reservados. */
+/* Gráficos para juegos (spec §7.8): 32-47, 52 y 56-58. Una función nueva,
+ * sea de lo que sea, toma el siguiente número libre (spec §7.3). */
 #define ZXV_API_GFX_TARGET      32
 #define ZXV_API_GFX_DRAW_PAGE   33
 #define ZXV_API_GFX_CLIP        34
@@ -495,8 +496,8 @@
 
 #define ZXV_NAME_MAX            63      /* caracteres por nombre */
 #define ZXV_PATH_MAX            255     /* caracteres por ruta */
-#define ZXV_MAX_FILES           8       /* ficheros abiertos a la vez */
-#define ZXV_MAX_DIRS            4       /* carpetas abiertas a la vez */
+#define ZXV_MAX_FILES           8       /* ficheros abiertos a la vez, por unidad */
+#define ZXV_MAX_DIRS            4       /* carpetas abiertas a la vez, por unidad */
 
 /* Entrada de carpeta / resultado de stat (72 bytes). */
 #define ZXV_DIRENT_SIZE         72

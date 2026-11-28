@@ -33,7 +33,7 @@
 #include "zxv_math.h"
 
 /* Lo que cabe en un frame (cambia con -D al compilar lib/3d.c): con estos,
- * unos 29 KB de memoria. */
+ * unos 31 KB de memoria. */
 #ifndef ZXV_3D_MAX_FACES
 #define ZXV_3D_MAX_FACES    400         /* caras que se ven, entre todos los objetos */
 #endif
@@ -58,8 +58,9 @@ typedef struct {
 #define ZXV_3D_MAT(dark, light, flags) ((uint16_t)((dark) | (light) << 4 | (flags)))
 #define ZXV_3D_TWO_SIDED    0x0100u     /* se ve por los dos lados */
 #define ZXV_3D_FLAT         0x0200u     /* sin luz: siempre del color oscuro */
-#define ZXV_3D_DECAL        0x0400u     /* pegada encima de otra (una puerta en una pared): se
-                                         * ordena por su vértice más cercano, así va después */
+#define ZXV_3D_DECAL        0x0400u     /* pegada encima de otra (una puerta en una pared): va
+                                         * justo después de la cara anterior del modelo, así que
+                                         * ponla detrás de su cara (obj2c.py ya lo hace) */
 
 /* Un modelo. faces: por cada cara, el número de vértices (3 a 32), su
  * material (ZXV_3D_MAT) y los índices de sus vértices; una cara tras otra.
@@ -101,8 +102,16 @@ void zxv_3d_wireframe(int colour);
 
 /* Empieza un frame con la cámara. */
 void zxv_3d_begin(const zxv_camera *cam);
+/* Lo mismo, pero el giro y el sitio de la cámara los da eye (su matriz: las
+ * columnas son la derecha, el arriba y el delante de la cámara en el mundo),
+ * no los ángulos ni pos de cam, que no se miran. Para lo que gira en
+ * cualquier sentido, como una nave: con tres ángulos, al mirar arriba del
+ * todo el alabeo y la guiñada se confunden. eye NULL: como zxv_3d_begin. */
+void zxv_3d_begin_xform(const zxv_camera *cam, const zxv_xform *eye);
 /* Añade un modelo en la posición pos (NULL: en el origen, sin girar).
- * Devuelve las caras que se ven, o -1 si no caben o el modelo no vale. */
+ * Devuelve las caras que se ven, o -1 si no caben o el modelo no vale. Si
+ * la esfera que envuelve el modelo queda entera fuera de la vista, no hace
+ * nada más; si queda entera dentro, no recorta sus caras. */
 int zxv_3d_add(const zxv_model *m, const zxv_xform *pos);
 /* Dibuja todo lo añadido, de atrás adelante, en el destino actual. */
 void zxv_3d_draw(void);
@@ -111,5 +120,9 @@ void zxv_3d_draw(void);
  * cámara; *scale (si no es NULL), los píxeles que mide una unidad allí
  * (16.16). Para poner sprites en el mundo 3D. */
 int zxv_3d_project(const zxv_camera *cam, zxv_vec3 p, int *sx, int *sy, zxv_fix *scale);
+/* Lo mismo con la cámara del frame (la del último zxv_3d_begin o
+ * zxv_3d_begin_xform), sin volver a calcular su matriz: para muchos puntos
+ * (estrellas, polvo, disparos). */
+int zxv_3d_point(zxv_vec3 p, int *sx, int *sy, zxv_fix *scale);
 
 #endif /* ZXV_3D_H */
