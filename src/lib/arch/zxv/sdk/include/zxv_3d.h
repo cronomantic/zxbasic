@@ -66,12 +66,22 @@ typedef struct {
  * material (ZXV_3D_MAT) y los índices de sus vértices; una cara tras otra.
  * Una cara es plana y no se cruza consigo misma; puede ser no convexa (una
  * L, una sierra): se parte en triángulos al dibujarla, cada frame (obj2c.py
- * ya las da partidas). */
+ * ya las da partidas).
+ *
+ * bsp (puede ser NULL): el árbol de las caras (obj2c.py --bsp). Por cada
+ * cara, la de delante de su plano y la de detrás (-1, ninguna); la raíz es
+ * la cara 0. Con él, las caras del modelo se dibujan en el orden correcto
+ * desde cualquier lado (aunque sean grandes o el modelo no sea convexo) y el
+ * modelo, entero, sin mezclarse con los demás; sin él, cada cara por su
+ * distancia media, mezclada con las de todos. Las caras, convexas y sin
+ * cruzarse con el plano de otra (obj2c.py --bsp ya las parte), y el giro de
+ * la posición, sin deformar (puede tener escala, igual en los tres ejes). */
 typedef struct {
     const int16_t (*verts)[3];
     const uint16_t *faces;
     uint16_t nverts, nfaces;
     zxv_fix scale;                      /* lo que mide una unidad del modelo */
+    const int16_t (*bsp)[2];            /* el árbol de las caras, o NULL */
 } zxv_model;
 
 typedef struct {

@@ -537,7 +537,7 @@ void zxb_model3d(int n, uint32_t verts, int nverts, uint32_t faces, int nfaces, 
     if (scale <= 0 || !verts || !faces)
         zxb_ERROR(ERR_INT_RANGE);
     zxv_model m = { (const int16_t (*)[3])(uintptr_t)verts, (const uint16_t *)(uintptr_t)faces, (uint16_t)nverts,
-                    (uint16_t)nfaces, scale };
+                    (uint16_t)nfaces, scale, NULL };    /* obj2c.py --bas: without the tree of faces (bsp) */
     models3d[n] = m;
 }
 

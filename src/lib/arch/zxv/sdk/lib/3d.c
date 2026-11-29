@@ -55,6 +55,8 @@ static uint8_t edges[(MAX_POINTS + 7) / 8];     /* bit a 1: el lado que sale de 
                                                  * de la cara (con líneas, solo esos) */
 static int nfaces, npts;
 static int64_t cv[ZXV_3D_MAX_VERTS][3];  /* los vértices del modelo, en la cámara */
+static uint16_t rank[ZXV_3D_MAX_FACES];  /* con bsp: el puesto de cada cara en el orden de dibujo */
+static uint8_t front_side[(ZXV_3D_MAX_FACES + 7) / 8];  /* con bsp: la cámara, delante de su plano */
 static int16_t sv[ZXV_3D_MAX_VERTS][2];  /* y en la pantalla, si el modelo está entero en la vista */
 static int64_t pnorm[5];                /* lo que mide la normal de cada plano de la vista */
 
@@ -413,6 +415,80 @@ static int triangulate(const flat_t *f, int n, uint8_t (*tri)[3], uint8_t (*te)[
 
 /* ¿Valen las caras del modelo? (Lo que mira zxv_3d_add cara a cara, para un
  * modelo que no se ve.) */
+/* La cámara, delante del plano de la cara (sus vértices idx, en cv): con
+ * la normal de sus tres primeros puntos (obj2c.py pone primero una
+ * esquina que la da bien), reducida a 15 bits para no desbordarse. */
+static int camera_in_front(const uint16_t *idx)
+{
+    const int64_t *p0 = cv[idx[0]], *p1 = cv[idx[1]], *p2 = cv[idx[2]];
+    int64_t a[3], b[3], big = 0;
+    for (int j = 0; j < 3; j++) {
+        a[j] = p1[j] - p0[j];
+        b[j] = p2[j] - p0[j];
+        int64_t x = a[j] < 0 ? -a[j] : a[j], y = b[j] < 0 ? -b[j] : b[j];
+        big = x > big ? x : big;
+        big = y > big ? y : big;
+    }
+    int sh = 0;
+    while ((big >> sh) >= 0x8000)
+        sh++;
+    for (int j = 0; j < 3; j++) {
+        a[j] >>= sh;
+        b[j] >>= sh;
+    }
+    int64_t n[3] = { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+    int64_t big0 = 0;
+    for (int j = 0; j < 3; j++) {
+        int64_t x = p0[j] < 0 ? -p0[j] : p0[j];
+        big0 = x > big0 ? x : big0;
+    }
+    int sh0 = 0;
+    while ((big0 >> sh0) >= 0x8000)
+        sh0++;
+    /* Por delante si la normal mira a la cámara: n · p0 < 0 (como abajo). */
+    return n[0] * (p0[0] >> sh0) + n[1] * (p0[1] >> sh0) + n[2] * (p0[2] >> sh0) < 0;
+}
+
+/* El orden del árbol: de lejos a cerca, el puesto de cada cara en rank[].
+ * En cada nodo, primero el lado del plano en el que no está la cámara,
+ * luego la cara y luego el otro lado. 0 si el árbol no vale. */
+static int bsp_order(const zxv_model *m)
+{
+    static int16_t stack[ZXV_3D_MAX_FACES];
+    static uint8_t state[ZXV_3D_MAX_FACES];     /* 0: por bajar el primer lado; 1: la cara y el segundo */
+    int sp = 0, next = 0;
+    for (int k = 0; k < m->nfaces; k++)
+        rank[k] = 0xFFFF;
+    stack[sp] = 0;
+    state[sp++] = 0;
+    while (sp) {
+        int k = stack[sp - 1];
+        int front = front_side[k >> 3] >> (k & 7) & 1;
+        int16_t first = m->bsp[k][front ? 1 : 0], second = m->bsp[k][front ? 0 : 1];
+        if (state[sp - 1] == 0) {
+            state[sp - 1] = 1;
+            if (first >= 0) {
+                if (first >= m->nfaces || sp >= ZXV_3D_MAX_FACES)
+                    return 0;
+                stack[sp] = first;
+                state[sp++] = 0;
+            }
+            continue;
+        }
+        sp--;
+        if (rank[k] != 0xFFFF)
+            return 0;                           /* una cara dos veces: el árbol tiene un ciclo */
+        rank[k] = (uint16_t)next++;
+        if (second >= 0) {
+            if (second >= m->nfaces || sp >= ZXV_3D_MAX_FACES)
+                return 0;
+            stack[sp] = second;
+            state[sp++] = 0;
+        }
+    }
+    return next == m->nfaces;
+}
+
 static int valid_faces(const zxv_model *m)
 {
     const uint16_t *f = m->faces;
@@ -486,6 +562,26 @@ int zxv_3d_add(const zxv_model *m, const zxv_xform *pos)
             sv[i][0] = (int16_t)(cam.cx + (cv[i][0] * cam.focal) / z);
             sv[i][1] = (int16_t)(cam.cy - (cv[i][1] * cam.focal) / z);
         }
+    }
+    /* Con el árbol: de qué lado de cada plano está la cámara (de todas las
+     * caras, también de las que no se ven) y el orden de dibujo. */
+    int use_bsp = m->bsp && m->nfaces <= ZXV_3D_MAX_FACES;
+    if (use_bsp) {
+        const uint16_t *g = m->faces;
+        for (int k = 0; k < m->nfaces; k++) {
+            int n = g[0];
+            if (n < 3 || n > ZXV_3D_FACE_SIDES)
+                return -1;
+            for (int i = 0; i < n; i++)
+                if (g[2 + i] >= m->nverts)
+                    return -1;
+            if (camera_in_front(g + 2))
+                front_side[k >> 3] |= (uint8_t)(1u << (k & 7));
+            else
+                front_side[k >> 3] &= (uint8_t)~(1u << (k & 7));
+            g += 2 + n;
+        }
+        use_bsp = bsp_order(m);
     }
     int seen = 0;
     int64_t prev_depth = INT64_MIN;                     /* la de la cara anterior, para las calcas */
@@ -595,6 +691,11 @@ int zxv_3d_add(const zxv_model *m, const zxv_xform *pos)
          * lejana de una cara inclinada saldría antes que su cara, tapada. */
         if (mat & ZXV_3D_DECAL)
             depth = prev_depth != INT64_MIN ? prev_depth - 1 : zmin - 1;
+        /* Con el árbol, el modelo entero a la distancia de su centro, y cada
+         * cara por su puesto (las primeras, las más lejanas): ni se mezcla
+         * con otros modelos ni se equivoca dentro. */
+        if (use_bsp)
+            depth = centre[2] + (m->nfaces - rank[k]);
         prev_depth = depth;
         face_t proto = { depth, 0, 0, (uint8_t)(mat & 15),
                          (uint8_t)((mat >> 4) & 15), (uint8_t)level };
