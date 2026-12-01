@@ -1,5 +1,6 @@
 REM sdkinput.bas: zxvinput.bas (ZX-V SDK zxv_input.h, D111). The program starts with
-REM Enter held (the one typed to load it): START, until it is released. Then the
+REM Enter held (the one typed to load it): START held, until it is released, but
+REM not pressed (since ZX-V D157, what is held at start is not a new press). Then the
 REM names of the keys and a second player
 #include <zxv.bas>
 #include <zxvinput.bas>

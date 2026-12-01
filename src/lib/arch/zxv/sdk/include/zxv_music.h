@@ -45,6 +45,19 @@
 #define ZXV_MUSIC_ZXM       7   /* el propio de ZX-V (.zxm): los dos AY y los canales de muestras */
 #define ZXV_MUSIC_VGM       8   /* VGM (o .vgz): los AY (uno o dos) */
 
+/* Los formatos que reconoce la biblioteca: por defecto, todos. Un programa
+ * que solo usa algunos ahorra los reproductores de los demás compilando
+ * sdk/music con -DZXV_MUSIC_FORMATS=N, la suma de ZXV_MUSIC_BIT de los que
+ * quiere (6, PT3 y TurboSound), y enlazando solo sus ficheros: siempre
+ * music.c, core.c y afx.c; PT3 y TS, pt3.c y pt3tab.c; ZXM, zxm.c, pt3.c y
+ * pt3tab.c; VGM, vgm.c e inflate.c; PSG, psg.c; PT2, pt2.c y pt3tab.c; STC,
+ * stc.c y pt3tab.c; ASC, asc.c y pt3tab.c. Los demás módulos dan
+ * ZXV_MUSIC_NONE, como uno desconocido. */
+#define ZXV_MUSIC_BIT(f)    (1u << (f))
+#ifndef ZXV_MUSIC_FORMATS
+#define ZXV_MUSIC_FORMATS   0x1FEu  /* del 1 (PT3) al 8 (VGM) */
+#endif
+
 /* Opciones de zxv_music_play. */
 #define ZXV_MUSIC_LOOP      1   /* al acabar, sigue por su posición de vuelta */
 #define ZXV_MUSIC_AY2       2   /* un módulo de un AY suena en el segundo */

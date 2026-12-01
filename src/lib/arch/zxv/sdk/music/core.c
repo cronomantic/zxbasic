@@ -6,6 +6,8 @@
 #include "zxm_format.h"
 #include "zxv_music.h"
 
+#define HAS MUS_HAS                     /* los formatos que se enlazan: los otros, ni se miran */
+
 static int memcmp_(const uint8_t *a, const char *b, int n)
 {
     for (int i = 0; i < n; i++)
@@ -31,72 +33,118 @@ int mus_song_init(mus_song_t *s, const uint8_t *m, uint32_t n)
     uint32_t n1, n2;
     s->format = ZXV_MUSIC_NONE;
     s->chips = 0;
+    (void)n1;
+    (void)n2;
     if (n >= 8 && !memcmp_(m, ZXM_MAGIC, 8)) {   /* el propio, con su firma: el primero */
+#if HAS(ZXV_MUSIC_ZXM)
         /* Sin su memoria (zxv_music_info), solo qué es y cuántos AY usa. */
         if (s->zxm ? !zxm_init(s->zxm, m, n) : n >= ZXM_HEADER) {
             uint8_t ay = mus_b(m, n, ZXM_H_AY);
             s->format = ZXV_MUSIC_ZXM;
             s->chips = ay == 6 ? 3 : ay == 3 ? 1 : 0;
         }
-    } else if ((n1 = (uint32_t)vgm_probe(m, n)) != 0) {    /* VGM o .vgz: también con firma */
+#endif
+        return s->format;
+    }
+#if HAS(ZXV_MUSIC_VGM)
+    if ((n1 = (uint32_t)vgm_probe(m, n)) != 0) {    /* VGM o .vgz: también con firma */
         /* Sin su memoria, solo qué es (un .gz puede no ser un VGM, o no
          * tener AY: lo dice vgm_init, al descomprimir su cabecera). */
         if (!s->vgm || !vgm_init(s->vgm, m, n, s->work)) {
             s->format = ZXV_MUSIC_VGM;
             s->chips = (s->vgm ? s->vgm->ays : n1) == 2 ? 3 : 1;
         }
-    } else if (pt3_ts_split(m, n, &n1, &n2) && !pt3_init(&s->u.pt3[0], m, n1) &&
-        !pt3_init(&s->u.pt3[1], m + n1, n2)) {
+        return s->format;
+    }
+#endif
+#if HAS(ZXV_MUSIC_TS)
+    if (pt3_ts_split(m, n, &n1, &n2) && !pt3_init(&s->u.pt3[0], m, n1) && !pt3_init(&s->u.pt3[1], m + n1, n2)) {
         s->format = ZXV_MUSIC_TS;
         s->chips = 3;
-    } else if (!pt3_init(&s->u.pt3[0], m, n)) {
+        return s->format;
+    }
+#endif
+#if HAS(ZXV_MUSIC_PT3)
+    if (!pt3_init(&s->u.pt3[0], m, n)) {
         s->format = ZXV_MUSIC_PT3;
         s->chips = 1;
-    } else if (!psg_init(&s->u.psg, m, n)) {
+        return s->format;
+    }
+#endif
+#if HAS(ZXV_MUSIC_PSG)
+    if (!psg_init(&s->u.psg, m, n)) {
         s->format = ZXV_MUSIC_PSG;
         s->chips = 1;
-    } else if (!pt2_init(&s->u.pt2, m, n)) {    /* los que no tienen firma, al final */
+        return s->format;
+    }
+#endif
+    /* Los que no tienen firma, al final. */
+#if HAS(ZXV_MUSIC_PT2)
+    if (!pt2_init(&s->u.pt2, m, n)) {
         s->format = ZXV_MUSIC_PT2;
         s->chips = 1;
-    } else if (!stc_init(&s->u.stc, m, n)) {
+        return s->format;
+    }
+#endif
+#if HAS(ZXV_MUSIC_STC)
+    if (!stc_init(&s->u.stc, m, n)) {
         s->format = ZXV_MUSIC_STC;
         s->chips = 1;
-    } else if (!asc_init(&s->u.asc, m, n)) {
+        return s->format;
+    }
+#endif
+#if HAS(ZXV_MUSIC_ASC)
+    if (!asc_init(&s->u.asc, m, n)) {
         s->format = ZXV_MUSIC_ASC;
         s->chips = 1;
     }
+#endif
     return s->format;
 }
 
 void mus_song_step(mus_song_t *s, mus_ay_t ay[2])
 {
     switch (s->format) {
+#if HAS(ZXV_MUSIC_ZXM)
     case ZXV_MUSIC_ZXM:
         if (s->zxm)
             zxm_step(s->zxm, ay);
         break;
+#endif
+#if HAS(ZXV_MUSIC_TS) || HAS(ZXV_MUSIC_PT3)
     case ZXV_MUSIC_TS:
         pt3_step(&s->u.pt3[1], &ay[1]);
         /* fallthrough */
     case ZXV_MUSIC_PT3:
         pt3_step(&s->u.pt3[0], &ay[0]);
         break;
+#endif
+#if HAS(ZXV_MUSIC_PT2)
     case ZXV_MUSIC_PT2:
         pt2_step(&s->u.pt2, &ay[0]);
         break;
+#endif
+#if HAS(ZXV_MUSIC_STC)
     case ZXV_MUSIC_STC:
         stc_step(&s->u.stc, &ay[0]);
         break;
+#endif
+#if HAS(ZXV_MUSIC_ASC)
     case ZXV_MUSIC_ASC:
         asc_step(&s->u.asc, &ay[0]);
         break;
+#endif
+#if HAS(ZXV_MUSIC_PSG)
     case ZXV_MUSIC_PSG:
         psg_step(&s->u.psg, &ay[0]);
         break;
+#endif
+#if HAS(ZXV_MUSIC_VGM)
     case ZXV_MUSIC_VGM:
         if (s->vgm)
             vgm_step(s->vgm, ay);
         break;
+#endif
     }
 }
 

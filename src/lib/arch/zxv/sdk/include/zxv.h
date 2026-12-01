@@ -10,7 +10,7 @@
 #ifndef ZXV_H
 #define ZXV_H
 
-#define ZXV_SPEC_VERSION        0x00000003u     /* 0.3: JOY2, JOY3, fuego 4, L y R (D123) */
+#define ZXV_SPEC_VERSION        0x00000005u     /* 0.5: gfx_points y gfx_segments (D183) */
 
 /* --- Mapa de memoria (spec §3) ------------------------------------------ */
 #define ZXV_FLASH_BASE          0x10000000u
@@ -195,6 +195,15 @@
 #define ZXV_I_MOUSE_Y           (ZXV_INPUT_REGS + 0x4Au)   /* i16           */
 #define ZXV_I_MOUSE_BTN         (ZXV_INPUT_REGS + 0x4Cu)   /* u8            */
 #define ZXV_I_MOUSE_WHEEL       (ZXV_INPUT_REGS + 0x4Du)   /* i8            */
+/* Las pulsaciones (D157, desde la especificación 0.4): un bit por tecla
+ * (código HID) y uno por botón de cada mando, que cambia (0 <-> 1) cada vez
+ * que se pulsa. El programa guarda la lectura anterior y compara: así ve
+ * la pulsación aunque la tecla ya se haya soltado (un frame largo). */
+#define ZXV_I_KEY_HITS          (ZXV_INPUT_REGS + 0x50u)   /* 32 x u8       */
+#define ZXV_I_JOY0_HITS         (ZXV_INPUT_REGS + 0x70u)   /* u16, los bits de JOY0 */
+#define ZXV_I_JOY1_HITS         (ZXV_INPUT_REGS + 0x72u)   /* u16           */
+#define ZXV_I_JOY2_HITS         (ZXV_INPUT_REGS + 0x74u)   /* u16           */
+#define ZXV_I_JOY3_HITS         (ZXV_INPUT_REGS + 0x76u)   /* u16           */
 #define ZXV_I_KEY_FIFO          (ZXV_INPUT_REGS + 0x80u)   /* 64 x u16      */
 #define ZXV_KEY_FIFO_LEN        64
 
@@ -435,7 +444,7 @@
 #define ZXV_API_DIR_CLOSE       30
 #define ZXV_API_ZXV_EXEC        31
 
-/* Gráficos para juegos (spec §7.8): 32-47, 52 y 56-58. Una función nueva,
+/* Gráficos para juegos (spec §7.8): 32-47, 52 y 56-60. Una función nueva,
  * sea de lo que sea, toma el siguiente número libre (spec §7.3). */
 #define ZXV_API_GFX_TARGET      32
 #define ZXV_API_GFX_DRAW_PAGE   33
@@ -464,6 +473,8 @@
 #define ZXV_API_GFX_PATTERN     56      /* desde la versión 0.2 */
 #define ZXV_API_M7_DRAW_MAP     57      /* desde la versión 0.2 */
 #define ZXV_API_M7_AFFINE       58      /* desde la versión 0.2 */
+#define ZXV_API_GFX_POINTS      59      /* desde la versión 0.5 */
+#define ZXV_API_GFX_SEGMENTS    60      /* desde la versión 0.5 */
 
 /* En ensamblador (.S): ZXV_CALL(n) llama a la función n de la API por su
  * tabla (spec §7.3), con los argumentos en a0-a7 y el resultado en a0, como
@@ -587,6 +598,18 @@
 #define ZXV_SCREEN_PALETTE      32u
 #define ZXV_SCREEN_SIZE_F(mode, flags) \
     (ZXV_SCREEN_SIZE(mode) + (((flags) & ZXV_SCREEN_F_PALETTE) ? ZXV_SCREEN_PALETTE : 0u))
+
+/* --- La pila (D161) ----------------------------------------------------- */
+
+/* Lo que la pila no ha usado nunca, en bytes: al arrancar, crt0.S marca la
+ * RAM libre entre el programa y la pila, y esto cuenta lo que sigue marcado
+ * desde abajo. Para saber cuánto margen queda tras jugar un rato (con la
+ * pila de siempre; con --stack de elf2zxv.py no vale). Con la biblioteca de
+ * C (zxvc.c), desde el final del montón de malloc. En zxvlib.c y zxvc.c. */
+#ifndef __ASSEMBLER__
+#include <stdint.h>
+uint32_t zxv_stack_unused(void);
+#endif
 
 /* --- Temporización ------------------------------------------------------ */
 #define ZXV_FRAME_HZ            60      /* D81; lo del Spectrum, en cincuentavos */

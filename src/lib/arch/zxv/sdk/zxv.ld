@@ -62,7 +62,10 @@ SECTIONS
     /* La pila del programa sigue a la de la ROM, que al lanzarlo usa unos
      * 1,2 KB, y el cargador pide 4 KB libres por debajo (STACK_RESERVE en
      * rom/src/files.c): lo que pase de aquí lo rechaza ("No cabe en
-     * memoria"). */
-    ASSERT(__zxv_end <= ORIGIN(URAM) + LENGTH(URAM) - 0x1800,
-           "el programa no cabe: la imagen, el BSS y las zonas de los bancos, 6 KB por debajo del final de la RAM de usuario (la pila)")
+     * memoria"). Un programa que necesite más pila lo pide con
+     * __zxv_stack_min (D161: STACK_MIN en el Makefile, que lo pasa con
+     * -Wl,--defsym=__zxv_stack_min=BYTES; zxvbanks.py --stack-min). */
+    PROVIDE(__zxv_stack_min = 0x1800);
+    ASSERT(__zxv_end <= ORIGIN(URAM) + LENGTH(URAM) - MAX(0x1800, __zxv_stack_min),
+           "el programa no cabe: la imagen, el BSS y las zonas de los bancos dejan menos pila que la que pide (STACK_MIN, 6 KB si no se dice)")
 }

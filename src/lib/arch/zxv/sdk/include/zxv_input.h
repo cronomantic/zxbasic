@@ -65,16 +65,26 @@ extern const zxv_input_map zxv_input_default;
 typedef struct {
     const zxv_input_map *map;
     uint16_t held;                              /* pulsadas ahora */
-    uint16_t pressed;                           /* las que se han pulsado en este frame */
-    uint16_t released;                          /* las que se han soltado en este frame */
+    uint16_t pressed;                           /* las que se han pulsado desde el frame anterior */
+    uint16_t released;                          /* las que se han soltado desde el frame anterior */
     uint16_t frames[ZXV_IN_ACTIONS];            /* cuántos frames lleva pulsada cada una */
+    /* Lo de la vez anterior (D157), para zxv_input_update. */
+    uint8_t hits;                               /* 1: la ROM tiene KEY_HITS (especificación 0.4) */
+    uint8_t keymap[32], key_hits[32];           /* KEYMAP y KEY_HITS */
+    uint8_t keys_new[32];                       /* las teclas pulsadas desde la vez anterior */
+    uint16_t joy, joy_hits;                     /* el mando y sus pulsaciones */
 } zxv_input;
 
 /* Empieza sin nada pulsado; map NULL: zxv_input_default. El mapa no se
  * copia: tiene que seguir existiendo. */
 void zxv_input_init(zxv_input *in, const zxv_input_map *map);
 
-/* Una vez por frame: lee el teclado y el mando. */
+/* Una vez por frame: lee el teclado y el mando. Con una ROM de la
+ * especificación 0.4 o posterior, una tecla o un botón pulsado y soltado
+ * entre dos llamadas (un frame largo, una carga) cuenta en 'pressed' (y en
+ * 'released'), aunque ya no esté en 'held' (D157); con una anterior, solo
+ * cuenta lo que sigue pulsado. Dos pulsaciones de la misma tecla entre dos
+ * llamadas cuentan como ninguna. */
 void zxv_input_update(zxv_input *in);
 
 /* 1 si alguna de 'actions' se acaba de pulsar, o lleva pulsada más de
@@ -83,6 +93,11 @@ int zxv_input_repeat(const zxv_input *in, uint16_t actions, int delay, int rate)
 
 /* 1 si la tecla hid (código USB HID) está pulsada ahora. */
 int zxv_input_key_down(int hid);
+
+/* 1 si la tecla hid se ha pulsado entre las dos últimas llamadas a
+ * zxv_input_update (como 'pressed', pero de una tecla cualquiera, esté o no
+ * en el mapa: para las teclas de función, las de prueba...). */
+int zxv_input_key_pressed(const zxv_input *in, int hid);
 
 /* La tecla que se ha pulsado desde la llamada anterior (la de código más
  * bajo si son varias), o -1. La primera llamada solo toma nota de lo que

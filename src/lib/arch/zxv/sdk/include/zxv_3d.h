@@ -33,7 +33,8 @@
 #include "zxv_math.h"
 
 /* Lo que cabe en un frame (cambia con -D al compilar lib/3d.c): con estos,
- * unos 31 KB de memoria. */
+ * unos 27 KB de memoria; cada vértice de más en ZXV_3D_MAX_VERTS, 16 bytes
+ * (D159). */
 #ifndef ZXV_3D_MAX_FACES
 #define ZXV_3D_MAX_FACES    400         /* caras que se ven, entre todos los objetos */
 #endif

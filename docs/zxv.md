@@ -2714,8 +2714,10 @@ The actions held now, added (`CTRLLEFT + CTRLFIRE`...). Test one with
 CTRLPRESSED([p])          ' p UByte; gives UInteger
 ```
 
-The actions that were pressed in this frame (held now and not in the frame
-before): to fire once a press.
+The actions that were pressed since the last `CTRLUPDATE`: to fire once a
+press. With a ZX-V of specification 0.4 or later (ZX-V D157), a quick tap
+that came and went during a long frame counts too, and what was already
+held when the program started does not.
 
 **Parameters**
 

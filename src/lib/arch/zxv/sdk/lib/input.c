@@ -5,6 +5,9 @@
  *
  * Lee el mapa de teclas mantenidas (ZXV_I_KEYMAP, un bit por código HID) y
  * los mandos (de ZXV_I_JOY0 a ZXV_I_JOY3) directamente, sin llamadas a la ROM.
+ * Las pulsaciones (D157): con la especificación 0.4, de KEY_HITS y
+ * JOYn_HITS, que cambian un bit en cada una (las ve aunque la tecla ya se
+ * haya soltado); con una anterior, de lo pulsado ahora que no lo estaba.
  */
 #include "zxv_input.h"
 
@@ -18,6 +21,9 @@
 #define ZXV_INPUT_JOY(n) (*(const volatile uint16_t *)(uintptr_t)(ZXV_I_JOY0 + 2u * (unsigned)(n)))  /* JOY0 a JOY3 */
 #define ZXV_INPUT_FLUSH() do { while (zxv_key_get() >= 0) {} } while (0)
 #define ZXV_INPUT_LANG() zxv_lang_get()
+#define ZXV_INPUT_KEY_HITS ((const volatile uint8_t *)(uintptr_t)ZXV_I_KEY_HITS)
+#define ZXV_INPUT_JOY_HITS(n) (*(const volatile uint16_t *)(uintptr_t)(ZXV_I_JOY0_HITS + 2u * (unsigned)(n)))
+#define ZXV_INPUT_VERSION() (*(const volatile uint32_t *)(uintptr_t)ZXV_SV_VERSION)
 #endif
 
 /* Códigos HID (posiciones de un teclado de EE. UU.). */
@@ -54,41 +60,83 @@ int zxv_input_key_down(int hid)
     return (ZXV_INPUT_KEYMAP[hid >> 3] >> (hid & 7)) & 1;
 }
 
+/* Lee el teclado y el mando del mapa (0 si no hay o no está conectado):
+ * guarda lo de ahora y deja en keys_new las teclas nuevas; da los botones
+ * nuevos. Las nuevas, con KEY_HITS y JOYn_HITS si los hay (que se leen
+ * después de KEYMAP y JOYn: el sistema los escribe antes, D157); si no, lo
+ * pulsado ahora que no lo estaba. */
+static uint16_t scan(zxv_input *in)
+{
+    for (int i = 0; i < 32; i++) {
+        uint8_t km = ZXV_INPUT_KEYMAP[i], h = ZXV_INPUT_KEY_HITS[i];
+        in->keys_new[i] = (uint8_t)(in->hits ? h ^ in->key_hits[i] : km & ~in->keymap[i]);
+        in->key_hits[i] = h;
+        in->keymap[i] = km;
+    }
+    uint16_t joy = 0, jh = 0;
+    int p = in->map->pad;
+    if (p >= 0 && p <= 3) {
+        joy = ZXV_INPUT_JOY(p);
+        jh = ZXV_INPUT_JOY_HITS(p);
+        if (!(joy & ZXV_JOY_CONNECTED))
+            joy = 0;
+    }
+    uint16_t fresh = (uint16_t)(in->hits ? jh ^ in->joy_hits : joy & ~in->joy);
+    in->joy = joy;
+    in->joy_hits = jh;
+    return fresh;
+}
+
 void zxv_input_init(zxv_input *in, const zxv_input_map *map)
 {
     in->map = map ? map : &zxv_input_default;
     in->held = in->pressed = in->released = 0;
     for (int i = 0; i < ZXV_IN_ACTIONS; i++)
         in->frames[i] = 0;
+    /* Lo de ahora, para comparar: lo que ya estaba pulsado no es una
+     * pulsación nueva de una tecla; de una acción, sin KEY_HITS, sí (como
+     * siempre: 'held' empieza a 0). */
+    in->hits = ZXV_INPUT_VERSION() >= 0x00000004u;
+    scan(in);
+    for (int i = 0; i < 32; i++)
+        in->keys_new[i] = 0;
 }
 
 void zxv_input_update(zxv_input *in)
 {
     const zxv_input_map *m = in->map;
-    uint16_t joy = 0;
-    if (m->pad >= 0 && m->pad <= 3) {
-        joy = ZXV_INPUT_JOY(m->pad);
-        if (!(joy & ZXV_JOY_CONNECTED))
-            joy = 0;
-    }
-    uint16_t now = 0;
+    uint16_t fresh = scan(in), now = 0, pressed = 0;
     for (int a = 0; a < ZXV_IN_ACTIONS; a++) {
-        int on = (joy & m->joy[a]) != 0;
-        for (int k = 0; k < ZXV_IN_KEYS && !on; k++)
-            on = m->keys[a][k] && zxv_input_key_down(m->keys[a][k]);
-        if (on) {
-            now |= (uint16_t)(1u << a);
-            if (in->frames[a] < 0xFFFF)
-                in->frames[a]++;
-        } else {
-            in->frames[a] = 0;
+        uint16_t bit = (uint16_t)(1u << a);
+        int on = (in->joy & m->joy[a]) != 0, nw = (fresh & m->joy[a]) != 0;
+        for (int k = 0; k < ZXV_IN_KEYS; k++) {
+            int hid = m->keys[a][k];
+            if (hid) {
+                on |= (in->keymap[hid >> 3] >> (hid & 7)) & 1;
+                nw |= (in->keys_new[hid >> 3] >> (hid & 7)) & 1;
+            }
         }
+        /* Con KEY_HITS, las pulsaciones son las suyas; sin él, lo pulsado
+         * ahora que no lo estaba (de una tecla a otra de la misma acción no
+         * cuenta). */
+        if (in->hits ? nw : on && !(in->held & bit))
+            pressed |= bit;
+        if (on)
+            now |= bit;
+        in->frames[a] = !on ? 0 : (pressed & bit) ? 1 : (uint16_t)(in->frames[a] + (in->frames[a] < 0xFFFF));
     }
-    in->pressed = now & (uint16_t)~in->held;
-    in->released = in->held & (uint16_t)~now;
+    in->pressed = pressed;
+    in->released = (uint16_t)((in->held | pressed) & ~now);        /* también la pulsada y ya suelta */
     in->held = now;
     if (!(m->flags & ZXV_IN_KEEP_QUEUE))
         ZXV_INPUT_FLUSH();
+}
+
+int zxv_input_key_pressed(const zxv_input *in, int hid)
+{
+    if (hid < 0 || hid > 255)
+        return 0;
+    return (in->keys_new[hid >> 3] >> (hid & 7)) & 1;
 }
 
 int zxv_input_repeat(const zxv_input *in, uint16_t actions, int delay, int rate)
@@ -107,12 +155,14 @@ int zxv_input_repeat(const zxv_input *in, uint16_t actions, int delay, int rate)
 
 int zxv_input_new_key(void)
 {
-    static uint8_t prev[32];
+    static uint8_t prev[32], prev_hits[32];
     static int armed;
-    int found = -1;
+    int found = -1, hits = ZXV_INPUT_VERSION() >= 0x00000004u;
     for (int i = 0; i < 32; i++) {
-        uint8_t now = ZXV_INPUT_KEYMAP[i];
-        uint8_t fresh = (uint8_t)(now & ~prev[i]);
+        uint8_t now = ZXV_INPUT_KEYMAP[i], h = ZXV_INPUT_KEY_HITS[i];
+        /* Con KEY_HITS (D157), también la pulsada y ya suelta. */
+        uint8_t fresh = (uint8_t)(hits ? h ^ prev_hits[i] : now & ~prev[i]);
+        prev_hits[i] = h;
         if (armed && fresh && found < 0)
             for (int b = 0; b < 8; b++)
                 if (fresh & (1u << b)) {

@@ -36,9 +36,14 @@ static mus_state_t mus_state_ = { .sfx_mask = -1 };
 #define SONG_MOVES 1
 #define SONG_WORK(mem) ((uint8_t *)(mem) + sizeof(vgm_t))
 #else
-static union {
+static union {                          /* sin .zxm ni VGM (ZXV_MUSIC_FORMATS), casi nada */
+#if MUS_HAS(ZXV_MUSIC_ZXM)
     zxm_t z;
+#endif
+#if MUS_HAS(ZXV_MUSIC_VGM)
     vgm_t v;
+#endif
+    uint32_t none;
 } song_mem_;
 static uint8_t *work_;
 #define SONG_MEM(data, size) ((void *)&song_mem_)
@@ -447,9 +452,37 @@ int zxv_music_smp_tracks(void)
     return ticking() && Z() ? Z()->smp_tracks : 0;
 }
 
+/* Al parar o al pausar, sin efectos AYFX: el silencio ya, a
+ * ZXV_MUSIC_AHEAD_US de ahora, que es detrás de todo lo que hay en la cola
+ * (lo de la música y lo del programa) y no más allá. Así calla aunque el
+ * programa no vuelva a llamar a zxv_music_update (porque sale, o porque se
+ * quita el banco de código donde está la biblioteca). Con efectos, el
+ * programa sigue llamándola por ellos, y el silencio sale en su paso. */
+static void hush(void)
+{
+    if (!S.running || S.busy)
+        return;
+    for (int i = 0; i < 6; i++)
+        if (S.sfx[i].p)
+            return;
+    S.busy = 1;                         /* que no entre zxv_music_update desde el gancho de frame */
+    uint32_t t = zxv_time_us() + ZXV_MUSIC_AHEAD_US;
+    mus_ay_t q;
+    silent(&q);
+    for (int a = 0; a < 2; a++)
+        if (S.owned >> a & 1)
+            emit(t, a ? ZXV_AY2 : 0, &q, !(S.valid >> a & 1));
+    S.valid = S.owned = 0;
+    if (R())
+        emit_samples(R(), t);           /* parada o en pausa: los canales de la canción, callados */
+    S.running = 0;                      /* la próxima zxv_music_update empieza de nuevo, desde ahora */
+    S.busy = 0;
+}
+
 void zxv_music_stop(void)
 {
     S.playing = 0;
+    hush();
 }
 
 void zxv_music_pause(int on)
@@ -457,6 +490,8 @@ void zxv_music_pause(int on)
     S.paused = on ? 1 : 0;
     if (R())
         R()->smp_valid = 0;             /* al seguir, todo otra vez */
+    if (on)
+        hush();
 }
 
 int zxv_music_playing(void)

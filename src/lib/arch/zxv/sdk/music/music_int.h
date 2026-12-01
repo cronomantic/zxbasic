@@ -10,6 +10,9 @@
 #include <stdint.h>
 #include <stddef.h>
 
+/* Si un formato se enlaza (ZXV_MUSIC_FORMATS, zxv_music.h; vale en #if). */
+#define MUS_HAS(f) ((ZXV_MUSIC_FORMATS) >> (f) & 1)
+
 /* Los registros de un AY tras un paso. */
 typedef struct {
     uint8_t r[14];
