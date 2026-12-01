@@ -10,7 +10,7 @@
 #ifndef ZXV_H
 #define ZXV_H
 
-#define ZXV_SPEC_VERSION        0x00000005u     /* 0.5: gfx_points y gfx_segments (D183) */
+#define ZXV_SPEC_VERSION        0x00000004u     /* 0.4: KEY_HITS y JOY0_HITS a JOY3_HITS (D157) */
 
 /* --- Mapa de memoria (spec §3) ------------------------------------------ */
 #define ZXV_FLASH_BASE          0x10000000u
@@ -444,7 +444,7 @@
 #define ZXV_API_DIR_CLOSE       30
 #define ZXV_API_ZXV_EXEC        31
 
-/* Gráficos para juegos (spec §7.8): 32-47, 52 y 56-60. Una función nueva,
+/* Gráficos para juegos (spec §7.8): 32-47, 52 y 56-58. Una función nueva,
  * sea de lo que sea, toma el siguiente número libre (spec §7.3). */
 #define ZXV_API_GFX_TARGET      32
 #define ZXV_API_GFX_DRAW_PAGE   33
@@ -473,8 +473,6 @@
 #define ZXV_API_GFX_PATTERN     56      /* desde la versión 0.2 */
 #define ZXV_API_M7_DRAW_MAP     57      /* desde la versión 0.2 */
 #define ZXV_API_M7_AFFINE       58      /* desde la versión 0.2 */
-#define ZXV_API_GFX_POINTS      59      /* desde la versión 0.5 */
-#define ZXV_API_GFX_SEGMENTS    60      /* desde la versión 0.5 */
 
 /* En ensamblador (.S): ZXV_CALL(n) llama a la función n de la API por su
  * tabla (spec §7.3), con los argumentos en a0-a7 y el resultado en a0, como

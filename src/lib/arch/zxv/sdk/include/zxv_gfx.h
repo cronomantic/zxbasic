@@ -128,20 +128,12 @@ static inline void zxv_gfx_poly(const int16_t *p, int n, int c)
 { ZXV_API_FN(ZXV_API_GFX_POLY, void (*)(const int16_t *, int, int))(p, n, c); }
 static inline void zxv_gfx_circle(int x, int y, int r, int c, int fill)
 { ZXV_API_FN(ZXV_API_GFX_CIRCLE, void (*)(int, int, int, int, int))(x, y, r, c, fill); }
-/* Trama de 8 x 8 para las figuras (línea, rectángulo, triángulo, polígono,
- * círculo, y los puntos y segmentos en lote): los bits a 1 se pintan con el color de la figura y los a 0 con
+/* Trama de 8 x 8 para las figuras (línea, rectángulo, triángulo, polígono y
+ * círculo): los bits a 1 se pintan con el color de la figura y los a 0 con
  * 'paper' (0-15), o no se tocan con ZXV_CLEAR. pat[fila], bit 7 = el
  * píxel de la izquierda; anclada al destino. NULL: color liso. */
 static inline void zxv_gfx_pattern(const uint8_t *pat, int paper)
 { ZXV_API_FN(ZXV_API_GFX_PATTERN, void (*)(const uint8_t *, int))(pat, paper); }
-/* Muchos puntos o segmentos en una llamada (desde la versión 0.5): p, n
- * puntos de tres valores (x, y, color) o n segmentos de cinco (x0, y0, x1,
- * y1, color), cada uno como zxv_plot o zxv_gfx_line, con el recorte y la
- * trama. Lo fijo de cada llamada (unos 150 ciclos), una vez. */
-static inline void zxv_gfx_points(const int16_t *p, int n)
-{ ZXV_API_FN(ZXV_API_GFX_POINTS, void (*)(const int16_t *, int))(p, n); }
-static inline void zxv_gfx_segments(const int16_t *p, int n)
-{ ZXV_API_FN(ZXV_API_GFX_SEGMENTS, void (*)(const int16_t *, int))(p, n); }
 #endif
 
 #endif /* ZXV_GFX_H */
