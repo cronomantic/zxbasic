@@ -3898,8 +3898,8 @@ The point of the floor the last `FLOORAT` found, in texels.
 
 Simple 3D: models of flat faces with light and shading by patterns, like the
 3D games of the 8 and 16 bits. `obj2c.py --bas` of the ZX-V SDK turns an
-`.obj` (Blender) into two arrays and a `SUB NAME_model(n)` that calls
-`MODEL3D`. Each frame: `BEGIN3D`, an `ADD3D` per object and `DRAW3D`, which
+`.obj` (Blender) into an array with the model and a `SUB NAME_model(n)`
+that calls `MODEL3D`. Each frame: `BEGIN3D`, an `ADD3D` per object and `DRAW3D`, which
 draws them from back to front on the drawing page, with the `CLIP`.
 Coordinates are `Fixed` (`x` right, `y` up, `z` forwards); angles in turns of
 65536 (16384 is a quarter turn), as `TSIN`. It includes `zxv.bas`. C:
@@ -3936,7 +3936,7 @@ end up hidden).
 MAT3D(dark, light [, flags])   ' dark, light UByte, flags UInteger; gives UInteger
 ```
 
-The material of a face, for a model made by hand (`obj2c.py` writes them
+The material of a face, as it goes in a model (`obj2c.py` writes them
 already done): its dark and its light colour, and its options.
 
 **Parameters**
@@ -3957,32 +3957,35 @@ already done): its dark and its light colour, and its options.
 ##### MODEL3D
 
 ```
-MODEL3D n, verts, nverts, faces, nfaces, scale
-' n UByte, verts ULong, nverts UInteger, faces ULong, nfaces UInteger, scale ULong
+MODEL3D n, model
+' n UByte, model ULong
 ```
 
-Model `n` from its arrays (`@NAME_v(0)`, `@NAME_f(0)`: `obj2c.py --bas`
-writes them, and a `SUB NAME_model(n)` that calls this). They are not
-copied: they must stay where they are (global arrays).
+Model `n` from its block (`@NAME(0)`: `obj2c.py --bas` writes it in the
+array `NAME`, and a `SUB NAME_model(n)` that calls this): the vertices, the
+faces, the scale and, with `obj2c.py --bsp`, the tree of the faces, in the
+format of `zxv_model` ([`zxv_3d.h`][l-3d]). It is not copied: it must stay
+where it is (a global array; arrays start at an address that is a multiple
+of 4, as the block needs).
 
 **Parameters**
 
 | Parameter | Values | What it is |
 |---|---|---|
 | `n` | 0-15 | The model. |
-| `verts`, `nverts` | an address; 1-512 vertices | The vertices. |
-| `faces`, `nfaces` | an address; 1-65535 faces | The faces. |
-| `scale` | above 0, a raw 16.16 number (65536 is 1) | What a unit of the model measures. |
+| `model` | an address, a multiple of 4 | The block of the model. |
 
 **Errors**
 
 | Error | When |
 |---|---|
-| `B Integer out of range` | `n` above 15; `nverts` 0 or above 512; `nfaces` 0; `scale` 0; `verts` or `faces` 0. |
+| `B Integer out of range` | `n` above 15; `model` 0 or not a multiple of 4; a header with no chunks or faces, or a scale of 0 or less. The faces are checked by `ADD3D` when the model is seen (it gives -1). |
 
 **Example:** see [zxv3d.bas](#zxv3dbas).
 
-**Since:** v1.19.0-zxv.7.
+**Since:** v1.19.0-zxv.7; with the block, since v1.19.0-zxv.10 (before,
+`MODEL3D n, verts, nverts, faces, nfaces, scale` with two arrays and no
+tree of faces).
 
 ##### CAMERA3D
 
@@ -4099,7 +4102,9 @@ Model `m` at (`x`, `y`, `z`), turned and scaled, for the next `DRAW3D`.
 | `scale` | `Fixed`, above 0; 1 if left out | How big. |
 
 **Returns:** the faces of it that are seen, or -1 if they do not fit (400
-in all a frame).
+in all a frame) or the model is not valid (a face or the tree of faces
+that does not hold up: since v1.19.0-zxv.10, only checked when the model
+is seen).
 
 **Errors**
 

@@ -29,25 +29,20 @@ CONST TWOSIDED3D as UInteger = 256
 CONST FLAT3D as UInteger = 512
 CONST DECAL3D as UInteger = 1024
 
-REM MAT3D(dark, light[, flags]): the material of a face, for a model made by
-REM hand (obj2c.py writes them already done)
+REM MAT3D(dark, light[, flags]): the material of a face (obj2c.py writes
+REM them already done in the model)
 function MAT3D(dark as UByte, light as UByte, flags as UInteger = 0) as UInteger
     return (dark band 15) bor ((light band 15) << 4) bor flags
 end function
 
-REM MODEL3D n, verts, nverts, faces, nfaces, scale: model n (0-15) from
-REM its arrays (@NAME_v(0), @NAME_f(0): obj2c.py --bas writes them and a
-REM SUB NAME_model(n) that calls this). They must stay where they are
-REM (global arrays): they are not copied. scale: what a unit of the model
-REM measures, as a raw 16.16 number
-sub MODEL3D(n as UByte, verts as ULong, nverts as UInteger, faces as ULong, nfaces as UInteger, scale as ULong)
+REM MODEL3D n, model: model n (0-15) from its block (@NAME(0): obj2c.py
+REM --bas writes it, its scale and its tree of faces included, and a SUB
+REM NAME_model(n) that calls this). It must stay where it is (a global
+REM array): it is not copied
+sub MODEL3D(n as UByte, model as ULong)
     asm
     lw a0, 8(s0)
     lw a1, 12(s0)
-    lw a2, 16(s0)
-    lw a3, 20(s0)
-    lw a4, 24(s0)
-    lw a5, 28(s0)
     zxb_ccall zxb_model3d
     end asm
 end sub
