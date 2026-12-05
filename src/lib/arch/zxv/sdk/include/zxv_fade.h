@@ -11,7 +11,7 @@
  * en tu bucle o en tu gancho. Para un fundido entre escenas que espera a
  * acabar, zxv_fade_wait().
  *
- *   zxv_fade_to_colour(0, 30, ZXV_FADE_ALL);     // a negro en medio segundo
+ *   zxv_fade_to_color(0, 30, ZXV_FADE_ALL);     // a negro en medio segundo
  *   zxv_fade_wait();
  *   load_next_level();
  *   zxv_fade_to(level_palette, 30, ZXV_FADE_ALL);  // y de negro a sus colores
@@ -32,7 +32,7 @@ void zxv_fade_to(const uint16_t to[16], int frames, unsigned tables);
 
 /* Lo mismo con los 16 colores iguales: ZXV_RGB(0, 0, 0) es a negro,
  * ZXV_RGB(255, 255, 255) a blanco. */
-void zxv_fade_to_colour(uint16_t rgb, int frames, unsigned tables);
+void zxv_fade_to_color(uint16_t rgb, int frames, unsigned tables);
 
 /* Un frame más del fundido (nada si no hay ninguno). */
 void zxv_fade_step(void);
@@ -46,6 +46,6 @@ void zxv_fade_wait(void);
 
 /* Un color a medio camino: a + (b - a)·k / n en cada componente (k de 0 a
  * n), al más cercano. Sirve también para tus propias mezclas. */
-uint16_t zxv_rgb_mix(uint16_t a, uint16_t b, int k, int n);
+uint16_t zxv_fade_rgb_mix(uint16_t a, uint16_t b, int k, int n);
 
 #endif /* ZXV_FADE_H */

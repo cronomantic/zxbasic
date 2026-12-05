@@ -37,7 +37,7 @@ int mus_song_init(mus_song_t *s, const uint8_t *m, uint32_t n)
     (void)n2;
     if (n >= 8 && !memcmp_(m, ZXM_MAGIC, 8)) {   /* el propio, con su firma: el primero */
 #if HAS(ZXV_MUSIC_ZXM)
-        /* Sin su memoria (zxv_music_info), solo qué es y cuántos AY usa. */
+        /* Sin su memoria (zxv_music_get_info), solo qué es y cuántos AY usa. */
         if (s->zxm ? !zxm_init(s->zxm, m, n) : n >= ZXM_HEADER) {
             uint8_t ay = mus_b(m, n, ZXM_H_AY);
             s->format = ZXV_MUSIC_ZXM;
@@ -227,7 +227,7 @@ int mus_song_looped(const mus_song_t *s)
     return 0;
 }
 
-int zxv_music_info(const void *data, uint32_t size, zxv_music_info_t *info)
+int zxv_music_get_info(const void *data, uint32_t size, zxv_music_info *info)
 {
     static mus_song_t s;                /* grande para la pila */
     const uint8_t *m = data;

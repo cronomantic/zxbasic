@@ -57,11 +57,11 @@ int zxv_font_sheet(zxv_font *f, const zxv_bitmap *sheet, int cell_w, int cell_h,
 int zxv_font_bits(zxv_font *f, const uint8_t *bits, const uint16_t *codes, int n, int h, unsigned flags);
 
 /* Dibuja el texto con la esquina de arriba a la izquierda en (x, y), del
- * color colour (0-15; ZXV_FONT_OWN, los de la hoja, y el 15 en las de
+ * color color (0-15; ZXV_FONT_OWN, los de la hoja, y el 15 en las de
  * 1 bpp) y scale veces más grande. Un '\n' vuelve a x una línea más abajo
  * (h·scale). Lo que no está en la fuente sale como '?'. Devuelve la x en
  * la que acaba la última línea. */
-int zxv_font_draw(const zxv_font *f, int x, int y, const char *text, int colour, int scale);
+int zxv_font_draw(const zxv_font *f, int x, int y, const char *text, int color, int scale);
 
 /* Lo que mide el texto: el ancho de su línea más larga y el alto de todas. */
 int zxv_font_width(const zxv_font *f, const char *text, int scale);

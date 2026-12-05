@@ -35,7 +35,7 @@ enum {
 
 const zxv_input_map zxv_input_default = {
     .keys = {
-        { K_RIGHT, K_P },           /* ZXV_IN_RIGHT */
+        { K_RIGHT, K_P },           /* ZXV_INPUT_RIGHT */
         { K_LEFT, K_O },            /* LEFT */
         { K_DOWN, K_A },            /* DOWN */
         { K_UP, K_Q },              /* UP */
@@ -44,11 +44,11 @@ const zxv_input_map zxv_input_default = {
         { K_B, K_X },               /* FIRE3 */
         { K_ENTER },                /* START */
         { K_TAB },                  /* SELECT */
+        { 0 }, { 0 }, { 0 },        /* FIRE4, L y R: solo con el mando */
         { K_ESC },                  /* ESC */
-        { 0 },                      /* FIRE4, L y R: solo con el mando */
     },
     .joy = { ZXV_JOY_RIGHT, ZXV_JOY_LEFT, ZXV_JOY_DOWN, ZXV_JOY_UP, ZXV_JOY_FIRE1, ZXV_JOY_FIRE2, ZXV_JOY_FIRE3,
-             ZXV_JOY_START, ZXV_JOY_SELECT, 0, ZXV_JOY_FIRE4, ZXV_JOY_L, ZXV_JOY_R },
+             ZXV_JOY_START, ZXV_JOY_SELECT, ZXV_JOY_FIRE4, ZXV_JOY_L, ZXV_JOY_R, 0 },
     .pad = 0,
     .flags = 0,
 };
@@ -69,9 +69,9 @@ static uint16_t scan(zxv_input *in)
 {
     for (int i = 0; i < 32; i++) {
         uint8_t km = ZXV_INPUT_KEYMAP[i], h = ZXV_INPUT_KEY_HITS[i];
-        in->keys_new[i] = (uint8_t)(in->hits ? h ^ in->key_hits[i] : km & ~in->keymap[i]);
-        in->key_hits[i] = h;
-        in->keymap[i] = km;
+        in->priv.keys_new[i] = (uint8_t)(in->priv.hits ? h ^ in->priv.key_hits[i] : km & ~in->priv.keymap[i]);
+        in->priv.key_hits[i] = h;
+        in->priv.keymap[i] = km;
     }
     uint16_t joy = 0, jh = 0;
     int p = in->map->pad;
@@ -81,9 +81,9 @@ static uint16_t scan(zxv_input *in)
         if (!(joy & ZXV_JOY_CONNECTED))
             joy = 0;
     }
-    uint16_t fresh = (uint16_t)(in->hits ? jh ^ in->joy_hits : joy & ~in->joy);
-    in->joy = joy;
-    in->joy_hits = jh;
+    uint16_t fresh = (uint16_t)(in->priv.hits ? jh ^ in->priv.joy_hits : joy & ~in->priv.joy);
+    in->priv.joy = joy;
+    in->priv.joy_hits = jh;
     return fresh;
 }
 
@@ -91,44 +91,45 @@ void zxv_input_init(zxv_input *in, const zxv_input_map *map)
 {
     in->map = map ? map : &zxv_input_default;
     in->held = in->pressed = in->released = 0;
-    for (int i = 0; i < ZXV_IN_ACTIONS; i++)
+    for (int i = 0; i < ZXV_INPUT_ACTIONS; i++)
         in->frames[i] = 0;
     /* Lo de ahora, para comparar: lo que ya estaba pulsado no es una
      * pulsación nueva de una tecla; de una acción, sin KEY_HITS, sí (como
      * siempre: 'held' empieza a 0). */
-    in->hits = ZXV_INPUT_VERSION() >= 0x00000004u;
+    in->priv.hits = ZXV_INPUT_VERSION() >= 0x00000004u;
     scan(in);
     for (int i = 0; i < 32; i++)
-        in->keys_new[i] = 0;
+        in->priv.keys_new[i] = 0;
 }
 
 void zxv_input_update(zxv_input *in)
 {
     const zxv_input_map *m = in->map;
-    uint16_t fresh = scan(in), now = 0, pressed = 0;
-    for (int a = 0; a < ZXV_IN_ACTIONS; a++) {
-        uint16_t bit = (uint16_t)(1u << a);
-        int on = (in->joy & m->joy[a]) != 0, nw = (fresh & m->joy[a]) != 0;
-        for (int k = 0; k < ZXV_IN_KEYS; k++) {
+    uint16_t fresh = scan(in);
+    uint32_t now = 0, pressed = 0;
+    for (int a = 0; a < ZXV_INPUT_ACTIONS; a++) {
+        uint32_t bit = 1u << a;
+        int on = (in->priv.joy & m->joy[a]) != 0, nw = (fresh & m->joy[a]) != 0;
+        for (int k = 0; k < ZXV_INPUT_KEYS; k++) {
             int hid = m->keys[a][k];
             if (hid) {
-                on |= (in->keymap[hid >> 3] >> (hid & 7)) & 1;
-                nw |= (in->keys_new[hid >> 3] >> (hid & 7)) & 1;
+                on |= (in->priv.keymap[hid >> 3] >> (hid & 7)) & 1;
+                nw |= (in->priv.keys_new[hid >> 3] >> (hid & 7)) & 1;
             }
         }
         /* Con KEY_HITS, las pulsaciones son las suyas; sin él, lo pulsado
          * ahora que no lo estaba (de una tecla a otra de la misma acción no
          * cuenta). */
-        if (in->hits ? nw : on && !(in->held & bit))
+        if (in->priv.hits ? nw : on && !(in->held & bit))
             pressed |= bit;
         if (on)
             now |= bit;
         in->frames[a] = !on ? 0 : (pressed & bit) ? 1 : (uint16_t)(in->frames[a] + (in->frames[a] < 0xFFFF));
     }
     in->pressed = pressed;
-    in->released = (uint16_t)((in->held | pressed) & ~now);        /* también la pulsada y ya suelta */
+    in->released = (in->held | pressed) & ~now;                     /* también la pulsada y ya suelta */
     in->held = now;
-    if (!(m->flags & ZXV_IN_KEEP_QUEUE))
+    if (!(m->flags & ZXV_INPUT_KEEP_QUEUE))
         ZXV_INPUT_FLUSH();
 }
 
@@ -136,14 +137,14 @@ int zxv_input_key_pressed(const zxv_input *in, int hid)
 {
     if (hid < 0 || hid > 255)
         return 0;
-    return (in->keys_new[hid >> 3] >> (hid & 7)) & 1;
+    return (in->priv.keys_new[hid >> 3] >> (hid & 7)) & 1;
 }
 
-int zxv_input_repeat(const zxv_input *in, uint16_t actions, int delay, int rate)
+int zxv_input_repeat(const zxv_input *in, uint32_t actions, int delay, int rate)
 {
     if (rate < 1)
         rate = 1;
-    for (int a = 0; a < ZXV_IN_ACTIONS; a++) {
+    for (int a = 0; a < ZXV_INPUT_ACTIONS; a++) {
         if (!(actions & (1u << a)))
             continue;
         int f = in->frames[a];

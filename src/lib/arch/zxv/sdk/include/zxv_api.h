@@ -15,13 +15,13 @@ typedef struct {
     char name[64];
     uint32_t size;
     uint32_t attr;
-} zxv_dirent_t;
+} zxv_dirent;
 
 typedef struct {
     uint16_t year;                      /* 2000-2099 */
     uint8_t month, day, hour, min, sec;
     uint8_t wday;                       /* 1 lunes ... 7 domingo (al leer) */
-} zxv_clock_t;
+} zxv_clock;
 
 static inline uint32_t zxv_api_version(void) { return ZXV_API_FN(ZXV_API_VERSION, uint32_t (*)(void))(); }
 static inline void zxv_wait_vblank(void) { ZXV_API_FN(ZXV_API_WAIT_VBLANK, void (*)(void))(); }
@@ -124,19 +124,19 @@ static inline int zxv_file_close(int f) { return ZXV_API_FN(ZXV_API_FILE_CLOSE, 
 /* Carga el fichero entero en addr si cabe en max bytes (si no, ZXV_E_RANGE y no carga nada); devuelve su tamaño. */
 static inline int zxv_file_load(const char *name, void *addr, uint32_t max) { return ZXV_API_FN(ZXV_API_FILE_LOAD, int (*)(const char *, void *, uint32_t))(name, addr, max); }
 static inline int zxv_file_seek(int f, int32_t off, int whence) { return ZXV_API_FN(ZXV_API_FILE_SEEK, int (*)(int, int32_t, int))(f, off, whence); }
-static inline int zxv_file_stat(const char *name, zxv_dirent_t *e) { return ZXV_API_FN(ZXV_API_FILE_STAT, int (*)(const char *, zxv_dirent_t *))(name, e); }
+static inline int zxv_file_stat(const char *name, zxv_dirent *e) { return ZXV_API_FN(ZXV_API_FILE_STAT, int (*)(const char *, zxv_dirent *))(name, e); }
 static inline int zxv_file_remove(const char *name) { return ZXV_API_FN(ZXV_API_FILE_REMOVE, int (*)(const char *))(name); }
 static inline int zxv_file_rename(const char *from, const char *to) { return ZXV_API_FN(ZXV_API_FILE_RENAME, int (*)(const char *, const char *))(from, to); }
 static inline int zxv_dir_make(const char *name) { return ZXV_API_FN(ZXV_API_DIR_MAKE, int (*)(const char *))(name); }
 static inline int zxv_dir_change(const char *name) { return ZXV_API_FN(ZXV_API_DIR_CHANGE, int (*)(const char *))(name); }
 static inline int zxv_dir_current(char *buf, uint32_t len) { return ZXV_API_FN(ZXV_API_DIR_CURRENT, int (*)(char *, uint32_t))(buf, len); }
 static inline int zxv_dir_open(const char *name) { return ZXV_API_FN(ZXV_API_DIR_OPEN, int (*)(const char *))(name); }
-static inline int zxv_dir_read(int d, zxv_dirent_t *e) { return ZXV_API_FN(ZXV_API_DIR_READ, int (*)(int, zxv_dirent_t *))(d, e); }
+static inline int zxv_dir_read(int d, zxv_dirent *e) { return ZXV_API_FN(ZXV_API_DIR_READ, int (*)(int, zxv_dirent *))(d, e); }
 static inline int zxv_dir_close(int d) { return ZXV_API_FN(ZXV_API_DIR_CLOSE, int (*)(int))(d); }
 static inline int zxv_exec(const char *name, int *result) { return ZXV_API_FN(ZXV_API_ZXV_EXEC, int (*)(const char *, int *))(name, result); }
 
-static inline int zxv_clock_get(zxv_clock_t *c) { return ZXV_API_FN(ZXV_API_CLOCK_GET, int (*)(zxv_clock_t *))(c); }
-static inline int zxv_clock_set(const zxv_clock_t *c) { return ZXV_API_FN(ZXV_API_CLOCK_SET, int (*)(const zxv_clock_t *))(c); }
+static inline int zxv_clock_get(zxv_clock *c) { return ZXV_API_FN(ZXV_API_CLOCK_GET, int (*)(zxv_clock *))(c); }
+static inline int zxv_clock_set(const zxv_clock *c) { return ZXV_API_FN(ZXV_API_CLOCK_SET, int (*)(const zxv_clock *))(c); }
 
 /* El idioma de la máquina (spec §7.10): ZXV_LANG('e', 's'), ZXV_LANG_EN... */
 static inline uint32_t zxv_lang_get(void) { return *(volatile uint32_t *)(uintptr_t)ZXV_SV_LANG; }
@@ -157,9 +157,9 @@ typedef struct {
     uint8_t buttons;            /* bits 0-2: izquierdo, derecho y central */
     uint16_t rx, ry;            /* los contadores en la última lectura */
     uint8_t rw;
-} zxv_mouse_t;
+} zxv_mouse;
 
-static inline void zxv_mouse_init(zxv_mouse_t *p, int x, int y)
+static inline void zxv_mouse_init(zxv_mouse *p, int x, int y)
 {
     p->x = x;
     p->y = y;
@@ -170,7 +170,7 @@ static inline void zxv_mouse_init(zxv_mouse_t *p, int x, int y)
     p->buttons = *(volatile uint8_t *)(uintptr_t)ZXV_I_MOUSE_BTN & 7u;
 }
 
-static inline void zxv_mouse_update(zxv_mouse_t *p, int w, int h)
+static inline void zxv_mouse_update(zxv_mouse *p, int w, int h)
 {
     uint16_t x = *(volatile uint16_t *)(uintptr_t)ZXV_I_MOUSE_X;
     uint16_t y = *(volatile uint16_t *)(uintptr_t)ZXV_I_MOUSE_Y;

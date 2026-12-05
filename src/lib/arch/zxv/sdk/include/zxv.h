@@ -1,30 +1,25 @@
 /*
- * zxv.h - Direcciones y constantes de la máquina ZX-V (spec v0.3).
+ * zxv.h - Direcciones y constantes de la máquina ZX-V (especificación 1.0).
  *
- * Única fuente de verdad compartida por la ROM, el SDK y el emulador.
- * Solo contiene #define, así que sirve tanto en C (anfitrión y RISC-V) como
- * en ensamblador (preprocesado con cpp; ahí no valen las macros con
- * conversiones de tipo, como ZXV_LANG o ZXV_RGB). Para ensamblador, además,
- * ZXV_CALL (en los números de la API).
+ * Única fuente de verdad compartida por la ROM, el SDK y el emulador (lo
+ * que los programas no usan, en zxv_internal.h, D221). Son #define, salvo
+ * zxv_stack_unused (solo en C), así que sirve tanto en C (anfitrión y
+ * RISC-V) como en ensamblador (preprocesado con cpp; ahí no valen las
+ * macros con conversiones de tipo, como ZXV_LANG o ZXV_RGB). Para
+ * ensamblador, además, ZXV_CALL (en los números de la API).
  */
 #ifndef ZXV_H
 #define ZXV_H
 
-#define ZXV_SPEC_VERSION        0x00000004u     /* 0.4: KEY_HITS y JOY0_HITS a JOY3_HITS (D157) */
+#define ZXV_SPEC_VERSION        0x00010000u     /* 1.0, congelada (D221); la historia, en spec §11.7 */
 
 /* --- Mapa de memoria (spec §3) ------------------------------------------ */
-#define ZXV_FLASH_BASE          0x10000000u
-#define ZXV_FLASH_SIZE          0x00400000u     /* 4 MB (Pico 2) */
-#define ZXV_PLATFORM_BASE       0x10000000u     /* firmware de plataforma */
 #define ZXV_ROM_BASE            0x10040000u     /* ROM ZX-V */
-#define ZXV_ROM_SIZE            0x00080000u
 /* El disco ROM (la unidad ROM:), en su propia partición de la flash (D96),
  * que el firmware ve aquí: fuera de las dos copias del firmware y la ROM. */
 #define ZXV_ROMDISK_BASE        0x10400000u
 #define ZXV_ROMDISK_SIZE        0x0027B000u     /* 2.540 KB */
 
-#define ZXV_SRAM_BASE           0x20000000u
-#define ZXV_SRAM_SIZE           0x00082000u     /* 520 KB */
 #define ZXV_SYS_BASE            0x20000000u     /* área de sistema, 16 KB */
 #define ZXV_VRAM0_BASE          0x20004000u
 #define ZXV_VRAM1_BASE          0x2001C000u
@@ -45,7 +40,6 @@
 #define ZXV_URAM_BASE           0x20034000u     /* RAM de usuario */
 #define ZXV_URAM_END            0x20070000u     /* exclusivo (240 KB, D114) */
 #define ZXV_RESERVED_BASE       0x20070000u     /* reservada (PMP), 72 KB */
-#define ZXV_RESERVED_END        0x20082000u
 
 /* --- Área de sistema (spec §3.2) ---------------------------------------- */
 #define ZXV_API_TABLE           (ZXV_SYS_BASE + 0x0000u)
@@ -56,11 +50,8 @@
 #define ZXV_AY_FIFO             (ZXV_SYS_BASE + 0x0800u)
 #define ZXV_BEEP_QUEUE          (ZXV_SYS_BASE + 0x0A00u)
 #define ZXV_REMAP_TABLES        (ZXV_SYS_BASE + 0x1200u)
-#define ZXV_PLATFORM_IF         (ZXV_SYS_BASE + 0x1240u)
 #define ZXV_LINE_TABLE          (ZXV_SYS_BASE + 0x1800u)
 #define ZXV_DBG_BOX             (ZXV_SYS_BASE + 0x2700u)
-#define ZXV_ROM_WORKSPACE       (ZXV_SYS_BASE + 0x2A00u)
-#define ZXV_ROM_WORKSPACE_END   (ZXV_SYS_BASE + 0x4000u)
 
 /* --- El buzón del depurador del BASIC (spec §8.2) -----------------------
  * Lo escriben la ROM y el anfitrión (el emulador, el panel de VS Code), cada
@@ -303,7 +294,7 @@
 
 /* Las preferencias de la máquina, que guarda la plataforma (spec §7.11). */
 #define ZXV_PREF_NO_CLICK       0x01u   /* las teclas del editor, sin clic */
-#define ZXV_PREFS_MASK          0x0Fu   /* los bits que hay (los demás, a 0) */
+#define ZXV_PREFS_MASK          0x0Fu   /* los bits que pueden tener sentido en una 1.x (los demás, a 0) */
 
 /* El idioma de la máquina: su código ISO 639-1, dos letras minúsculas. */
 #define ZXV_LANG(a, b)          ((uint32_t)(a) | (uint32_t)(b) << 8)
@@ -312,103 +303,6 @@
 
 #define ZXV_SYSF_LINK_BUSY      0x01u
 #define ZXV_SYSF_BREAK          0x02u
-
-/* --- Interfaz interna ROM <-> plataforma (spec §7.1) -------------------- */
-#define ZXV_PIF_VERSION         (ZXV_PLATFORM_IF + 0x00u)  /* u32 */
-#define ZXV_PIF_IRQ_ACK         (ZXV_PLATFORM_IF + 0x04u)  /* void (*)(void) */
-#define ZXV_PIF_TIME_US         (ZXV_PLATFORM_IF + 0x08u)  /* u32  (*)(void) */
-/* Versión 2: sistema de ficheros de la tarjeta SD (mismas firmas que la API). */
-#define ZXV_PIF_FS_OPEN         (ZXV_PLATFORM_IF + 0x0Cu)
-#define ZXV_PIF_FS_READ         (ZXV_PLATFORM_IF + 0x10u)
-#define ZXV_PIF_FS_WRITE        (ZXV_PLATFORM_IF + 0x14u)
-#define ZXV_PIF_FS_CLOSE        (ZXV_PLATFORM_IF + 0x18u)
-#define ZXV_PIF_FS_SEEK         (ZXV_PLATFORM_IF + 0x1Cu)
-#define ZXV_PIF_FS_STAT         (ZXV_PLATFORM_IF + 0x20u)
-#define ZXV_PIF_FS_REMOVE       (ZXV_PLATFORM_IF + 0x24u)
-#define ZXV_PIF_FS_RENAME       (ZXV_PLATFORM_IF + 0x28u)
-#define ZXV_PIF_FS_MKDIR        (ZXV_PLATFORM_IF + 0x2Cu)
-#define ZXV_PIF_FS_CHDIR        (ZXV_PLATFORM_IF + 0x30u)
-#define ZXV_PIF_FS_GETCWD       (ZXV_PLATFORM_IF + 0x34u)
-#define ZXV_PIF_FS_OPENDIR      (ZXV_PLATFORM_IF + 0x38u)
-#define ZXV_PIF_FS_READDIR      (ZXV_PLATFORM_IF + 0x3Cu)
-#define ZXV_PIF_FS_CLOSEDIR     (ZXV_PLATFORM_IF + 0x40u)
-#define ZXV_PIF_VERSION_FS      2u
-/* Versión 3: el reloj (mismas firmas que la API). */
-#define ZXV_PIF_CLOCK_GET       (ZXV_PLATFORM_IF + 0x44u)
-#define ZXV_PIF_CLOCK_SET       (ZXV_PLATFORM_IF + 0x48u)
-#define ZXV_PIF_VERSION_CLOCK   3u
-/* Versión 4: el idioma, que la plataforma guarda (u32 lang_get(void), que da
- * 0 si no sabe ninguno; int lang_set(u32), que da 0 o ZXV_E_INVAL). */
-#define ZXV_PIF_LANG_GET        (ZXV_PLATFORM_IF + 0x4Cu)
-#define ZXV_PIF_LANG_SET        (ZXV_PLATFORM_IF + 0x50u)
-#define ZXV_PIF_VERSION_LANG    4u
-/* Versión 5: las preferencias, que la plataforma guarda (u32 prefs_get(void),
- * que da 0 si no sabe ninguna; void prefs_set(u32)). */
-#define ZXV_PIF_PREFS_GET       (ZXV_PLATFORM_IF + 0x54u)
-#define ZXV_PIF_PREFS_SET       (ZXV_PLATFORM_IF + 0x58u)
-#define ZXV_PIF_VERSION_PREFS   5u
-/* Versión 6: actualizar el firmware de las dos Pico desde la tarjeta (spec
- * §7.12, D96). int update_info(void *info) mira ZXV_UPDATE_FILE en la
- * carpeta raíz de la tarjeta y deja en info (ZXV_UPDATE_INFO_SIZE bytes) las
- * versiones: la del fichero, la de la CPU y la de la ULA, cadenas de hasta
- * 15 caracteres con su 0 ("" si no se sabe). Da 0 si se puede actualizar o
- * un error: ZXV_E_NOCARD, ZXV_E_NOENT (no está el fichero), ZXV_E_FORMAT (no
- * es una actualización de ZX-V) o ZXV_E_ACCESS (la flash de la CPU no tiene
- * particiones: hay que grabarla por USB una vez). int update_start(void)
- * reinicia las dos Pico en el modo de actualización; si vuelve, con el
- * error. */
-#define ZXV_PIF_UPDATE_INFO     (ZXV_PLATFORM_IF + 0x5Cu)
-#define ZXV_PIF_UPDATE_START    (ZXV_PLATFORM_IF + 0x60u)
-#define ZXV_PIF_VERSION_UPDATE  6u
-#define ZXV_UPDATE_FILE         "zxv-update.bin"
-#define ZXV_UPDATE_INFO_SIZE    48
-#define ZXV_UI_FILE             0       /* la versión del fichero */
-#define ZXV_UI_CPU              16      /* la de la Pico CPU */
-#define ZXV_UI_ULA              32      /* la de la Pico ULA */
-/* Versión 7: el Wi-Fi de una Pico 2 W como CPU (D106), para el cuadro Wi-Fi
- * del menú EDIT. Una sola función, int wifi(int op, void *buf): ZXV_WIFI_*.
- * Sin radio (una Pico 2), INFO dice ZXV_WS_NONE y lo demás da
- * ZXV_E_ACCESS. */
-#define ZXV_PIF_WIFI            (ZXV_PLATFORM_IF + 0x64u)
-#define ZXV_PIF_VERSION_WIFI    7u
-#define ZXV_WIFI_INFO           0       /* buf: ZXV_WIFI_INFO_SIZE bytes, abajo */
-#define ZXV_WIFI_SCAN           1       /* empieza a buscar redes (unos segundos: INFO dice cuándo acaba) */
-#define ZXV_WIFI_LIST           2       /* buf: ZXV_WIFI_LIST_SIZE; da cuántas redes */
-#define ZXV_WIFI_JOIN           3       /* buf: la red y la contraseña, cada una con su 0: se guarda y se conecta */
-#define ZXV_WIFI_OFF            4       /* olvida la red y se desconecta */
-#define ZXV_WIFI_PAIR           5       /* buf[0]: ZXV_WP_CLOSE, OPEN, ACCEPT o REJECT; da el estado (ZXV_WP_*) */
-#define ZXV_WIFI_FORGET         6       /* olvida todos los PC emparejados */
-/* INFO: */
-#define ZXV_WIFI_INFO_SIZE      96
-#define ZXV_WI_STATE            0       /* u8: ZXV_WS_* */
-#define ZXV_WI_SCANNING         1       /* u8: 1 mientras busca */
-#define ZXV_WI_RSSI             2       /* i8: la señal, en dBm (0 sin conectar) */
-#define ZXV_WI_PAIR             3       /* u8: ZXV_WP_* */
-#define ZXV_WI_PAIRED           4       /* u8: cuántos PC emparejados */
-#define ZXV_WI_CODE             8       /* u32: el código al emparejar (6 cifras) */
-#define ZXV_WI_SSID             12      /* la red (hasta 32 bytes y su 0) */
-#define ZXV_WI_IP               45      /* "192.168.0.24" (16) */
-#define ZXV_WI_NAME             61      /* el nombre de la máquina en la red: "ZX-V-1A2B" (17) */
-#define ZXV_WI_PC               78      /* el PC que se empareja (18, recortado) */
-#define ZXV_WS_NONE             0       /* sin radio */
-#define ZXV_WS_OFF              1       /* sin red elegida */
-#define ZXV_WS_JOINING          2       /* conectando */
-#define ZXV_WS_UP               3       /* conectada, con dirección */
-#define ZXV_WS_BADAUTH          4       /* la contraseña no vale */
-#define ZXV_WS_NONET            5       /* no encuentra la red */
-#define ZXV_WS_FAIL             6       /* otro fallo */
-#define ZXV_WP_CLOSE            0       /* (pedir) cerrado; (estado) cerrado */
-#define ZXV_WP_OPEN             1       /* abierto: espera a un PC */
-#define ZXV_WP_CODE             2       /* (estado) un PC: el código, para compararlo */
-#define ZXV_WP_DONE             3       /* (estado) aceptado y guardado */
-#define ZXV_WP_FAILED           4       /* (estado) el PC se fue, o se rechazó */
-#define ZXV_WP_ACCEPT           2       /* (pedir) el usuario acepta */
-#define ZXV_WP_REJECT           3       /* (pedir) el usuario rechaza */
-/* LIST: hasta 10 redes, cada una en 36 bytes: el nombre (32 y su 0), la
- * señal (i8, dBm), si tiene contraseña (u8) y el canal (u8). */
-#define ZXV_WIFI_LIST_MAX       10
-#define ZXV_WIFI_LIST_ENTRY     36
-#define ZXV_WIFI_LIST_SIZE      (ZXV_WIFI_LIST_MAX * ZXV_WIFI_LIST_ENTRY)
 
 /* --- Números de la API (spec §7.3) -------------------------------------- */
 #define ZXV_API_VERSION         0
@@ -515,7 +409,10 @@
 #define ZXV_DE_ATTR             68      /* u32 */
 #define ZXV_ATTR_DIR            0x01u
 
-/* Códigos de error (negativos). */
+/* Códigos de error (negativos, D221): del -1 al -63, los de la ROM (estos);
+ * del -64 al -127, los de las bibliotecas del SDK (ZXV_SAVE_E_DAMAGED -64,
+ * ZXV_SAVE_E_VERSION -65, ZXV_INFLATE_E_DATA -66, ZXV_INFLATE_E_SPACE -67;
+ * uno nuevo, el siguiente libre). Ninguno cambia de número en las 1.x. */
 #define ZXV_OK                  0
 #define ZXV_E_NOENT             (-1)    /* no existe */
 #define ZXV_E_EXIST             (-2)    /* ya existe */
@@ -530,15 +427,18 @@
 #define ZXV_E_IO                (-11)   /* error de lectura o escritura */
 #define ZXV_E_NOCARD            (-12)   /* no hay tarjeta */
 #define ZXV_E_NOSPC             (-13)   /* tarjeta llena */
-#define ZXV_E_FORMAT            (-14)   /* fichero .ZXV no válido */
-#define ZXV_E_RANGE             (-15)   /* no cabe en la memoria de usuario */
+#define ZXV_E_FORMAT            (-14)   /* fichero no válido (un .ZXV, sus bancos, una actualización) */
+#define ZXV_E_RANGE             (-15)   /* no cabe (en la memoria de usuario, en un buffer, en la de sonido) */
 #define ZXV_E_NOCLOCK           (-16)   /* el reloj no está en hora */
 #define ZXV_E_INVAL             (-17)   /* valor no válido (una fecha que no existe) */
 #define ZXV_E_OFFLINE           (-18)   /* la unidad EXT: no tiene servidor */
 #define ZXV_E_CHANGED           (-19)   /* el fichero del programa ha cambiado (sus bancos, D109) */
+#define ZXV_E_NOSYS             (-20)   /* la ROM no tiene esa función (una entrada libre de la API; D221).
+                                         * Las ROM de antes de la especificación 1.0 daban -1 */
 
 /* --- Ejecutables .ZXV (spec §9.2) ---------------------------------------- */
-#define ZXV_HDR_SIZE            72
+#define ZXV_HDR_SIZE            72      /* la de elf2zxv; una cabecera puede medir más (D221) */
+#define ZXV_HDR_SIZE_MAX        4096    /* lo que admite el cargador (múltiplo de 4) */
 #define ZXV_HDR_MAGIC           0x3156585Au     /* "ZXV1" */
 #define ZXV_HDR_PROFILE         1u
 #define ZXV_H_MAGIC             0x00
@@ -573,12 +473,14 @@
 #define ZXV_BANK_E_NAME         0       /* char[16], con su 0 */
 #define ZXV_BANK_E_KIND         16      /* u8: ZXV_BANK_DATA o ZXV_BANK_CODE */
 #define ZXV_BANK_E_METHOD       17      /* u8: ZXV_BANK_STORED o ZXV_BANK_DEFLATE */
-#define ZXV_BANK_E_REGION       18      /* u8: la zona de los de código */
+#define ZXV_BANK_E_REGION       18      /* u8: la zona de los de código (0-7, la de zxvbanks.py); 0 los de datos */
+                                        /* 19: reservado (0 al escribir; al leer, se ignora) */
 #define ZXV_BANK_E_OFFSET       20      /* u32: dónde empieza, desde el principio del fichero */
 #define ZXV_BANK_E_STORED       24      /* u32: lo que ocupa en el fichero */
 #define ZXV_BANK_E_SIZE         28      /* u32: lo que ocupa de verdad */
 #define ZXV_BANK_E_CRC          32      /* u32: el CRC de lo de verdad */
 #define ZXV_BANK_E_ADDR         36      /* u32: los de código, dónde van */
+                                        /* 40-47: reservados (0 al escribir; al leer, se ignoran) */
 #define ZXV_BANK_DATA           0
 #define ZXV_BANK_CODE           1
 #define ZXV_BANK_STORED         0

@@ -6,10 +6,10 @@
  * El fichero: "ZXVS", la versión de los datos (u16), 0 (u16), la longitud
  * (u32), el CRC-32 de los datos (u32) y los datos; todo con el byte bajo
  * primero. Se escribe en name~, se borra name y name~ pasa a llamarse
- * name. Si la máquina se apaga entre medias, al leer queda name~: zxv_load
+ * name. Si la máquina se apaga entre medias, al leer queda name~: zxv_save_read
  * lo prueba cuando name no está o no vale.
  *
- * zxv_load comprueba el CRC antes de tocar data. Hasta SMALL bytes, lee el
+ * zxv_save_read comprueba el CRC antes de tocar data. Hasta SMALL bytes, lee el
  * fichero en la pila y copia; con más no hay sitio para una copia (no hay
  * montón): lo lee una vez para comprobarlo y otra en data, comprobándolo
  * otra vez (y si esa falla, lo intenta de nuevo).
@@ -20,7 +20,7 @@
 
 #define HEAD 16
 #define PATH_MAX_SAVE 254
-#define SMALL 256                       /* hasta aquí, zxv_load lee en la pila: data solo cambia si vale */
+#define SMALL 256                       /* hasta aquí, zxv_save_read lee en la pila: data solo cambia si vale */
 
 static uint32_t crc_more(uint32_t c, const uint8_t *p, uint32_t n)
 {
@@ -32,7 +32,7 @@ static uint32_t crc_more(uint32_t c, const uint8_t *p, uint32_t n)
     return c;
 }
 
-uint32_t zxv_crc32(const void *data, uint32_t n) { return ~crc_more(0xFFFFFFFFu, data, n); }
+uint32_t zxv_save_crc32(const void *data, uint32_t n) { return ~crc_more(0xFFFFFFFFu, data, n); }
 
 static void put32(uint8_t *p, uint32_t v)
 {
@@ -71,18 +71,18 @@ static int write_all(int f, const void *data, uint32_t n)
     return (uint32_t)r == n ? ZXV_OK : ZXV_E_NOSPC;
 }
 
-int zxv_save(const char *name, uint16_t version, const void *data, uint32_t len)
+int zxv_save_write(const char *name, uint16_t version, const void *data, uint32_t len)
 {
     char tmp[PATH_MAX_SAVE + 2];
     if (!tmp_name(name, tmp) || (!data && len))
         return ZXV_E_NAME;
     uint8_t h[HEAD] = { 'Z', 'X', 'V', 'S', (uint8_t)version, (uint8_t)(version >> 8), 0, 0 };
     put32(h + 8, len);
-    put32(h + 12, zxv_crc32(data, len));
+    put32(h + 12, zxv_save_crc32(data, len));
     /* Si una vez se apagó entre el borrar y el renombrar, solo queda name~:
      * se recupera antes de escribir otro encima (y de perderlo si ahora
      * también se apaga). */
-    zxv_dirent_t e;
+    zxv_dirent e;
     if (zxv_file_stat(name, &e) == ZXV_E_NOENT && zxv_file_stat(tmp, &e) == ZXV_OK)
         zxv_file_rename(tmp, name);
     int f = zxv_file_open(tmp, ZXV_O_WRITE | ZXV_O_CREATE | ZXV_O_TRUNC);
@@ -138,7 +138,9 @@ static int load_one(const char *name, uint16_t version, void *data, uint32_t len
         zxv_file_close(f);
         return r < 0 ? r : ZXV_SAVE_E_DAMAGED;
     }
-    if ((h[4] | h[5] << 8) != version || get32(h + 8) != len) {
+    /* La versión de los datos (la del programa) y la del contenedor, la 0
+     * (D221): un contenedor de una 1.x posterior no se lee mal, no se lee. */
+    if ((h[4] | h[5] << 8) != version || (h[6] | h[7] << 8) != 0 || get32(h + 8) != len) {
         zxv_file_close(f);
         return ZXV_SAVE_E_VERSION;
     }
@@ -168,7 +170,7 @@ static int load_one(const char *name, uint16_t version, void *data, uint32_t len
     return r;
 }
 
-int zxv_load(const char *name, uint16_t version, void *data, uint32_t len)
+int zxv_save_read(const char *name, uint16_t version, void *data, uint32_t len)
 {
     char tmp[PATH_MAX_SAVE + 2];
     if (!tmp_name(name, tmp) || (!data && len))
@@ -182,7 +184,7 @@ int zxv_load(const char *name, uint16_t version, void *data, uint32_t len)
     return t == ZXV_OK ? ZXV_OK : r;
 }
 
-int zxv_score_add(zxv_score *table, int n, uint32_t score, const char *name)
+int zxv_save_score_add(zxv_save_score *table, int n, uint32_t score, const char *name)
 {
     if (!table || n <= 0)
         return -1;

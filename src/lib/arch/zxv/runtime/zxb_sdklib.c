@@ -65,7 +65,7 @@ void zxb_ctrl_reset(int p)
         in_map[0] = zxv_input_default;
     } else {
         in_map[p] = (zxv_input_map){ 0 };
-        for (int a = 0; a < ZXV_IN_ACTIONS; a++)
+        for (int a = 0; a < ZXV_INPUT_ACTIONS; a++)
             in_map[p].joy[a] = zxv_input_default.joy[a];
         in_map[p].pad = (int8_t)p;
     }
@@ -82,24 +82,24 @@ static zxv_input *player(int p)
 }
 
 /* The action of a bit (CTRL_LEFT...): its number */
-static int action_of(int bit)
+static int action_of(uint32_t bit)
 {
-    for (int a = 0; a < ZXV_IN_ACTIONS; a++)
-        if (bit == 1 << a)
+    for (int a = 0; a < ZXV_INPUT_ACTIONS; a++)
+        if (bit == 1u << a)
             return a;
     zxb_ERROR(ERR_INVALID_ARG);
     return 0;
 }
 
-void zxb_ctrl_key(int p, int bit, int slot, int hid)
+void zxb_ctrl_key(int p, uint32_t bit, int slot, int hid)
 {
     player(p);
-    range(slot, 0, ZXV_IN_KEYS - 1);
+    range(slot, 0, ZXV_INPUT_KEYS - 1);
     range(hid, 0, 255);
     in_map[p].keys[action_of(bit)][slot] = (uint8_t)hid;
 }
 
-void zxb_ctrl_button(int p, int bit, int buttons)
+void zxb_ctrl_button(int p, uint32_t bit, int buttons)
 {
     player(p);
     in_map[p].joy[action_of(bit)] = (uint16_t)buttons;
@@ -115,15 +115,15 @@ void zxb_ctrl_pad(int p, int pad)
 void zxb_ctrl_keep_keys(int p, int on)
 {
     player(p);
-    in_map[p].flags = (uint8_t)(on ? in_map[p].flags | ZXV_IN_KEEP_QUEUE : in_map[p].flags & ~ZXV_IN_KEEP_QUEUE);
+    in_map[p].flags = (uint8_t)(on ? in_map[p].flags | ZXV_INPUT_KEEP_QUEUE : in_map[p].flags & ~ZXV_INPUT_KEEP_QUEUE);
 }
 
 void zxb_ctrl_update(int p) { zxv_input_update(player(p)); }
-int zxb_ctrl_held(int p) { return player(p)->held; }
-int zxb_ctrl_pressed(int p) { return player(p)->pressed; }
-int zxb_ctrl_released(int p) { return player(p)->released; }
-int zxb_ctrl_frames(int p, int bit) { return player(p)->frames[action_of(bit)]; }
-int zxb_ctrl_repeat(int p, int bits, int delay, int rate) { return zxv_input_repeat(player(p), (uint16_t)bits, delay, rate); }
+uint32_t zxb_ctrl_held(int p) { return player(p)->held; }
+uint32_t zxb_ctrl_pressed(int p) { return player(p)->pressed; }
+uint32_t zxb_ctrl_released(int p) { return player(p)->released; }
+int zxb_ctrl_frames(int p, uint32_t bit) { return player(p)->frames[action_of(bit)]; }
+int zxb_ctrl_repeat(int p, uint32_t bits, int delay, int rate) { return zxv_input_repeat(player(p), bits, delay, rate); }
 
 /* The map of player p (to save it with SAVEDATA): its address and size */
 uint32_t zxb_ctrl_map(int p)
@@ -148,7 +148,7 @@ zstr zxb_key_name(int hid)
 
 typedef struct {
     uint32_t n;
-    zxv_score t[SCORES_MAX];
+    zxv_save_score t[SCORES_MAX];
 } score_table;
 
 static score_table scores = { 5, { { 0, { 0 } } } };
@@ -158,7 +158,7 @@ int zxb_save_data(zstr name, int version, uint32_t addr, uint32_t len)
     char f[256];
     if (!c_string(name, f, sizeof f))
         return ZXV_E_NAME;
-    return zxv_save(f, (uint16_t)version, (const void *)(uintptr_t)addr, len);
+    return zxv_save_write(f, (uint16_t)version, (const void *)(uintptr_t)addr, len);
 }
 
 int zxb_load_data(zstr name, int version, uint32_t addr, uint32_t len)
@@ -166,17 +166,17 @@ int zxb_load_data(zstr name, int version, uint32_t addr, uint32_t len)
     char f[256];
     if (!c_string(name, f, sizeof f))
         return ZXV_E_NAME;
-    return zxv_load(f, (uint16_t)version, (void *)(uintptr_t)addr, len);
+    return zxv_save_read(f, (uint16_t)version, (void *)(uintptr_t)addr, len);
 }
 
-uint32_t zxb_crc32(uint32_t addr, uint32_t len) { return zxv_crc32((const void *)(uintptr_t)addr, len); }
+uint32_t zxb_crc32(uint32_t addr, uint32_t len) { return zxv_save_crc32((const void *)(uintptr_t)addr, len); }
 
 void zxb_score_clear(int n)
 {
     range(n, 1, SCORES_MAX);
     scores.n = (uint32_t)n;
     for (int i = 0; i < SCORES_MAX; i++)
-        scores.t[i] = (zxv_score){ 0, { 0 } };
+        scores.t[i] = (zxv_save_score){ 0, { 0 } };
 }
 
 int zxb_score_add(uint32_t score, zstr name)
@@ -186,7 +186,7 @@ int zxb_score_add(uint32_t score, zstr name)
     for (; k < len && k < 7; k++)
         s[k] = (char)name[2 + k];
     s[k] = 0;
-    return zxv_score_add(scores.t, (int)scores.n, score, s);
+    return zxv_save_score_add(scores.t, (int)scores.n, score, s);
 }
 
 uint32_t zxb_score_value(int i)
@@ -237,11 +237,11 @@ void zxb_fade_to(uint32_t addr, int frames, int tables)
     zxv_fade_to(addr ? (const uint16_t *)(uintptr_t)addr : 0, frames, (unsigned)tables);
 }
 
-void zxb_fade_colour(int rgb, int frames, int tables) { zxv_fade_to_colour((uint16_t)rgb, frames, (unsigned)tables); }
+void zxb_fade_colour(int rgb, int frames, int tables) { zxv_fade_to_color((uint16_t)rgb, frames, (unsigned)tables); }
 void zxb_fade_step(void) { zxv_fade_step(); }
 int zxb_fade_busy(void) { return zxv_fade_busy(); }
 void zxb_fade_wait(void) { zxv_fade_wait(); }
-int zxb_rgb_mix(int a, int b, int k, int n) { return zxv_rgb_mix((uint16_t)a, (uint16_t)b, k, n); }
+int zxb_rgb_mix(int a, int b, int k, int n) { return zxv_fade_rgb_mix((uint16_t)a, (uint16_t)b, k, n); }
 
 int zxb_rgb565(int r, int g, int b)
 {
@@ -260,10 +260,10 @@ int zxb_inflate(uint32_t src, uint32_t n, uint32_t dst, uint32_t max)
 
 int zxb_gunzip(uint32_t src, uint32_t n, uint32_t dst, uint32_t max)
 {
-    return zxv_gunzip((const void *)(uintptr_t)src, n, (void *)(uintptr_t)dst, max);
+    return zxv_inflate_gzip((const void *)(uintptr_t)src, n, (void *)(uintptr_t)dst, max);
 }
 
-int zxb_gunzip_size(uint32_t src, uint32_t n) { return zxv_gunzip_size((const void *)(uintptr_t)src, n); }
+int zxb_gunzip_size(uint32_t src, uint32_t n) { return zxv_inflate_gzip_size((const void *)(uintptr_t)src, n); }
 
 /* --- zxvmath.bas -------------------------------------------------------------------- */
 
@@ -425,7 +425,7 @@ void zxb_tile_kind(int s, int tile, int kind)
     int k = s == 16;
     if (!kinds_set[k]) {                                /* from the default: 0 empty, the rest solid */
         for (int i = 0; i < 4096; i++)
-            kinds[k][i] = i ? ZXV_TILE_SOLID : ZXV_TILE_EMPTY;
+            kinds[k][i] = i ? ZXV_MAPMOVE_TILE_SOLID : ZXV_MAPMOVE_TILE_EMPTY;
         kinds_set[k] = 1;
     }
     kinds[k][tile] = (uint8_t)kind;
@@ -439,35 +439,35 @@ void zxb_map_outside(int m, int kind)
 }
 
 /* The map m, with the types, for mapmove.c (t: where to keep the tilemap) */
-static zxv_mapsolid solid(int m, zxv_tilemap *t)
+static zxv_mapmove_solid solid(int m, zxv_tilemap *t)
 {
     *t = zxb_maps_tilemap(m);
     int k = t->size == 16;
-    zxv_mapsolid ms = { t, kinds_set[k] ? kinds[k] : 0, 4096, outside[m] };
+    zxv_mapmove_solid ms = { t, kinds_set[k] ? kinds[k] : 0, 4096, outside[m] };
     return ms;
 }
 
 int zxb_map_move(int m, int32_t *x, int32_t *y, int w, int h, int32_t dx, int32_t dy, int flags)
 {
     zxv_tilemap t;
-    zxv_mapsolid ms = solid(m, &t);
+    zxv_mapmove_solid ms = solid(m, &t);
     range(w, 1, 32767);
     range(h, 1, 32767);
-    return (int)zxv_map_move(&ms, x, y, w, h, dx, dy, (unsigned)flags);
+    return (int)zxv_mapmove(&ms, x, y, w, h, dx, dy, (unsigned)flags);
 }
 
 int zxb_map_on_ground(int m, int32_t x, int32_t y, int w, int h, int flags)
 {
     zxv_tilemap t;
-    zxv_mapsolid ms = solid(m, &t);
-    return zxv_map_on_ground(&ms, x, y, w, h, (unsigned)flags);
+    zxv_mapmove_solid ms = solid(m, &t);
+    return zxv_mapmove_on_ground(&ms, x, y, w, h, (unsigned)flags);
 }
 
 int zxb_map_find(int m, int32_t x, int32_t y, int w, int h, int kind)
 {
     zxv_tilemap t;
-    zxv_mapsolid ms = solid(m, &t);
-    return zxv_map_find(&ms, x, y, w, h, kind, &found_x, &found_y);
+    zxv_mapmove_solid ms = solid(m, &t);
+    return zxv_mapmove_find(&ms, x, y, w, h, kind, &found_x, &found_y);
 }
 
 int zxb_map_found_x(void) { return found_x; }
@@ -476,13 +476,13 @@ int zxb_map_found_y(void) { return found_y; }
 int zxb_map_kind(int m, int px, int py)
 {
     zxv_tilemap t;
-    zxv_mapsolid ms = solid(m, &t);
-    return zxv_map_kind(&ms, px, py);
+    zxv_mapmove_solid ms = solid(m, &t);
+    return zxv_mapmove_kind(&ms, px, py);
 }
 
 /* --- zxvm7.bas ------------------------------------------------------------------------- */
 
-static zxv_m7pos proj;
+static zxv_m7cam_pos proj;
 static int32_t at_x, at_y;
 
 static const zxv_m7cam *camera(int *w)
@@ -497,7 +497,7 @@ int zxb_floor_project(int32_t x, int32_t y, int32_t h)
 {
     int w;
     const zxv_m7cam *c = camera(&w);
-    return zxv_m7_project(c, w, x, y, h, &proj);
+    return zxv_m7cam_project(c, w, x, y, h, &proj);
 }
 
 int zxb_floor_x(void) { return proj.x; }
@@ -509,7 +509,7 @@ int zxb_floor_at(int sx, int sy)
 {
     int w;
     const zxv_m7cam *c = camera(&w);
-    return zxv_m7_floor_at(c, w, sx, sy, &at_x, &at_y);
+    return zxv_m7cam_floor_at(c, w, sx, sy, &at_x, &at_y);
 }
 
 int32_t zxb_floor_at_x(void) { return at_x; }
@@ -519,30 +519,31 @@ int32_t zxb_floor_at_y(void) { return at_y; }
 
 #define MODELS3D        16
 
-static const zxv_model *models3d[MODELS3D];
+static const zxv_3d_model *models3d[MODELS3D];
 /* The camera of CAMERA3D (cx < 0, w = 0 or focal = 0: from the drawing page) */
-static zxv_camera cam3d = { { 0, 0, 0 }, 0, 0, 0, 0, -1, -1, 0, 0, 0 };
+static zxv_3d_camera cam3d = { { 0, 0, 0 }, 0, 0, 0, 0, -1, -1, 0, 0, 0 };
 static struct {
     int x, y;
     zxv_fix scale;
 } proj3d;
 
-/* MODEL3D n, model: the block of obj2c.py --bas (zxv_model, ZX-V D220; it
+/* MODEL3D n, model: the block of obj2c.py --bas (zxv_3d_model, ZX-V D220 and D221; it
  * must stay where it is: it is not copied). Only what can be seen without
  * walking it: the faces are checked by ADD3D when the model is seen. */
 void zxb_model3d(int n, uint32_t model)
 {
     range(n, 0, MODELS3D - 1);
-    const zxv_model *m = (const zxv_model *)(uintptr_t)model;
-    if (!model || (model & 3) || m->size < sizeof *m || !m->nchunks || !m->nfaces || m->scale <= 0)
+    const zxv_3d_model *m = (const zxv_3d_model *)(uintptr_t)model;
+    if (!model || (model & 3) || m->magic != ZXV_3D_MAGIC || m->version != ZXV_3D_VERSION || m->size < sizeof *m ||
+        !m->nchunks || !m->nfaces || m->scale <= 0)
         zxb_ERROR(ERR_INT_RANGE);
     models3d[n] = m;
 }
 
 /* The camera, with what was left out taken from the drawing page */
-static zxv_camera camera3d(void)
+static zxv_3d_camera camera3d(void)
 {
-    zxv_camera c = cam3d;
+    zxv_3d_camera c = cam3d;
     zxv_bitmap pg = zxb_page_bitmap();
     if (c.w <= 0)
         c.w = (int16_t)pg.w;
@@ -565,7 +566,7 @@ void zxb_camera3d(const int32_t *a)
     range(a[8], -1, 32767);
     range(a[9], 0, 4096);
     range(a[10], 0, 4096);
-    zxv_camera c = { { a[0], a[1], a[2] }, a[3], a[4], a[5], a[6], (int16_t)a[7], (int16_t)a[8], (int16_t)a[9],
+    zxv_3d_camera c = { { a[0], a[1], a[2] }, a[3], a[4], a[5], a[6], (int16_t)a[7], (int16_t)a[8], (int16_t)a[9],
                      (int16_t)a[10], 0 };
     cam3d = c;
 }
@@ -588,7 +589,7 @@ static int begun3d;
 
 void zxb_begin3d(void)
 {
-    zxv_camera c = camera3d();
+    zxv_3d_camera c = camera3d();
     zxv_3d_begin(&c);
     begun3d = 1;
 }
@@ -600,8 +601,8 @@ int zxb_add3d(int m, int32_t x, int32_t y, int32_t z, int32_t yaw, int32_t pitch
     range(m, 0, MODELS3D - 1);
     if (!models3d[m] || scale <= 0)
         zxb_ERROR(ERR_INT_RANGE);
-    zxv_xform t;
-    zxv_xform_set(&t, yaw, pitch, roll, x, y, z);
+    zxv_3d_xform t;
+    zxv_3d_xform_set(&t, yaw, pitch, roll, x, y, z);
     if (scale != 0x10000)
         for (int i = 0; i < 3; i++)
             for (int j = 0; j < 3; j++)
@@ -618,8 +619,8 @@ void zxb_draw3d(void)
 
 int zxb_project3d(int32_t x, int32_t y, int32_t z)
 {
-    zxv_camera c = camera3d();
-    zxv_vec3 p = { x, y, z };
+    zxv_3d_camera c = camera3d();
+    zxv_3d_vec p = { x, y, z };
     return zxv_3d_project(&c, p, &proj3d.x, &proj3d.y, &proj3d.scale);
 }
 
@@ -629,7 +630,7 @@ int zxb_point3d(int32_t x, int32_t y, int32_t z)
 {
     if (!begun3d)
         return zxb_project3d(x, y, z);
-    zxv_vec3 p = { x, y, z };
+    zxv_3d_vec p = { x, y, z };
     return zxv_3d_point(p, &proj3d.x, &proj3d.y, &proj3d.scale);
 }
 

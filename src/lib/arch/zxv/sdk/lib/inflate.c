@@ -301,7 +301,7 @@ static int gzip_start(const uint8_t *p, uint32_t n)
     return at + 8 <= n ? (int)at : -1;
 }
 
-int zxv_gunzip_size(const void *in, uint32_t in_len)
+int zxv_inflate_gzip_size(const void *in, uint32_t in_len)
 {
     const uint8_t *p = (const uint8_t *)in;
     if (!p || gzip_start(p, in_len) < 0)
@@ -326,7 +326,7 @@ static uint32_t crc32_4(const uint8_t *p, uint32_t n)
     return ~c;
 }
 
-int zxv_gunzip(const void *in, uint32_t in_len, void *out, uint32_t out_max)
+int zxv_inflate_gzip(const void *in, uint32_t in_len, void *out, uint32_t out_max)
 {
     const uint8_t *p = (const uint8_t *)in;
     if (!p || (!out && out_max) || out_max > 0x7FFFFFFFu)

@@ -2,9 +2,9 @@
 ' This file is released under the MIT License
 '
 ' zxvinput.bas: the keyboard and the joysticks at once, as actions (ZX-V
-' SDK zxv_input.h, D111). Two players (p 0 and 1), each one with up to 16
-' actions (a bit each: CTRLLEFT, CTRLFIRE...) done by up to 3 keys and by
-' buttons of a joystick.
+' SDK zxv_input.h, D111). Two players (p 0 and 1), each one with up to 32
+' actions (a bit each: CTRLLEFT, CTRLFIRE...; ZX-V D221) done by up to 3 keys
+' and by buttons of a joystick.
 '
 '   CTRLUPDATE                    ' once a frame
 '   IF CTRLHELD() BAND CTRLLEFT THEN LET x = x - 1
@@ -18,21 +18,22 @@ REM Avoid recursive / multiple inclusion
 #pragma push(case_insensitive)
 #pragma case_insensitive = True
 
-REM The actions of the map of always: the first nine, the bits of the joystick
-REM buttons; then ESC, and fire 4, L and R (only on the joystick)
-CONST CTRLRIGHT as UInteger = 1
-CONST CTRLLEFT as UInteger = 2
-CONST CTRLDOWN as UInteger = 4
-CONST CTRLUP as UInteger = 8
-CONST CTRLFIRE as UInteger = 16
-CONST CTRLFIRE2 as UInteger = 32
-CONST CTRLFIRE3 as UInteger = 64
-CONST CTRLSTART as UInteger = 128
-CONST CTRLSELECT as UInteger = 256
-CONST CTRLESC as UInteger = 512
-CONST CTRLFIRE4 as UInteger = 1024
-CONST CTRLL as UInteger = 2048
-CONST CTRLR as UInteger = 4096
+REM The actions of the map of always: the first twelve, the bits of the
+REM joystick buttons (fire 4, L and R only on the joystick); then ESC. From
+REM 8192 (bit 13) on, free for the program's own
+CONST CTRLRIGHT as ULong = 1
+CONST CTRLLEFT as ULong = 2
+CONST CTRLDOWN as ULong = 4
+CONST CTRLUP as ULong = 8
+CONST CTRLFIRE as ULong = 16
+CONST CTRLFIRE2 as ULong = 32
+CONST CTRLFIRE3 as ULong = 64
+CONST CTRLSTART as ULong = 128
+CONST CTRLSELECT as ULong = 256
+CONST CTRLFIRE4 as ULong = 512
+CONST CTRLL as ULong = 1024
+CONST CTRLR as ULong = 2048
+CONST CTRLESC as ULong = 4096
 
 REM The codes of some keys (USB HID, by their position on a US keyboard)
 CONST KEYA as UByte = 4
@@ -100,7 +101,7 @@ end sub
 
 REM CTRLKEY p, action, slot, k: key k (KEYA...; 0, none) is the slot (0-2)
 REM of that action (CTRLLEFT...) for player p
-sub CTRLKEY(p as UByte, action as UInteger, slot as UByte, k as UByte)
+sub CTRLKEY(p as UByte, action as ULong, slot as UByte, k as UByte)
     asm
     lw a0, 8(s0)
     lw a1, 12(s0)
@@ -112,7 +113,7 @@ end sub
 
 REM CTRLBUTTON p, action, buttons: the joystick buttons (the bits of JOY)
 REM that do that action
-sub CTRLBUTTON(p as UByte, action as UInteger, buttons as UInteger)
+sub CTRLBUTTON(p as UByte, action as ULong, buttons as UInteger)
     asm
     lw a0, 8(s0)
     lw a1, 12(s0)
@@ -150,7 +151,7 @@ sub CTRLUPDATE(p as UByte = 0)
 end sub
 
 REM CTRLHELD([p]): the actions held now (CTRLLEFT + CTRLFIRE...)
-function CTRLHELD(p as UByte = 0) as UInteger
+function CTRLHELD(p as UByte = 0) as ULong
     asm
     lw a0, 8(s0)
     zxb_ccall zxb_ctrl_held
@@ -158,7 +159,7 @@ function CTRLHELD(p as UByte = 0) as UInteger
 end function
 
 REM CTRLPRESSED([p]): the actions pressed in this frame
-function CTRLPRESSED(p as UByte = 0) as UInteger
+function CTRLPRESSED(p as UByte = 0) as ULong
     asm
     lw a0, 8(s0)
     zxb_ccall zxb_ctrl_pressed
@@ -166,7 +167,7 @@ function CTRLPRESSED(p as UByte = 0) as UInteger
 end function
 
 REM CTRLRELEASED([p]): the actions released in this frame
-function CTRLRELEASED(p as UByte = 0) as UInteger
+function CTRLRELEASED(p as UByte = 0) as ULong
     asm
     lw a0, 8(s0)
     zxb_ccall zxb_ctrl_released
@@ -174,7 +175,7 @@ function CTRLRELEASED(p as UByte = 0) as UInteger
 end function
 
 REM CTRLFRAMES(p, action): the frames it has been held (0: it is not)
-function CTRLFRAMES(p as UByte, action as UInteger) as UInteger
+function CTRLFRAMES(p as UByte, action as ULong) as UInteger
     asm
     lw a0, 8(s0)
     lw a1, 12(s0)
@@ -184,7 +185,7 @@ end function
 
 REM CTRLREPEAT(p, actions[, delay, rate]): 1 when one of them is pressed
 REM and, held, every rate frames from frame delay on: for menus
-function CTRLREPEAT(p as UByte, actions as UInteger, delay as UInteger = 10, rate as UInteger = 3) as UByte
+function CTRLREPEAT(p as UByte, actions as ULong, delay as UInteger = 10, rate as UInteger = 3) as UByte
     asm
     lw a0, 8(s0)
     lw a1, 12(s0)

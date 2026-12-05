@@ -78,10 +78,10 @@ static uint8_t front_side[(ZXV_3D_MAX_FACES + 7) / 8];  /* con bsp: la cámara, 
 static int16_t sv[ZXV_3D_CHUNK][2];      /* y en la pantalla, si el modelo está entero en la vista */
 static int64_t pnorm[5];                /* lo que mide la normal de cada plano de la vista */
 
-static zxv_camera cam;
-static zxv_xform view;                  /* la cámara: su rotación (para trasponer) y su sitio */
-static zxv_vec3 light_cam;              /* la luz, unitaria, en la cámara */
-static zxv_vec3 light_world = { -0x5555, 0x9D89, -0x5555 };   /* arriba, delante, a la izquierda */
+static zxv_3d_camera cam;
+static zxv_3d_xform view;                  /* la cámara: su rotación (para trasponer) y su sitio */
+static zxv_3d_vec light_cam;              /* la luz, unitaria, en la cámara */
+static zxv_3d_vec light_world = { -0x5555, 0x9D89, -0x5555 };   /* arriba, delante, a la izquierda */
 static int ambient = 1;
 static int wire = -1;
 
@@ -124,6 +124,29 @@ static __attribute__((noinline, optimize("Os"))) int64_t zdiv(int64_t x, zdiv_t 
     return x < 0 ? -(int64_t)q : (int64_t)q;
 }
 
+/* Lo mismo, en línea, para proyectar los vértices de un modelo (lo que más
+ * se repite): z cabe en 32 bits y |x| < 2^46 (x · focal, con x de 32 bits y
+ * focal hasta 32767), así que no hace falta mirar ni bajar nada. Los mismos
+ * números que zdiv_make y zdiv: el bit de arriba de z, de 32 bits, va al
+ * 31 en vez de al 63, y sus 17 bits de arriba son los mismos. */
+static inline __attribute__((always_inline)) zdiv_t zdiv_make32(uint32_t z)  /* z > 0 */
+{
+    int lz = __builtin_clz(z);
+    uint32_t zt = (((z << lz) >> 15) + 1) >> 1;
+    uint32_t r = 0xFFFFFFFFu / zt;
+    if ((0xFFFFFFFFu - r * zt) * 2 >= zt)
+        r++;
+    zdiv_t d = { r, 48 - lz };
+    return d;
+}
+
+static inline __attribute__((always_inline)) int64_t zdiv46(int64_t x, zdiv_t d)    /* |x| < 2^46 */
+{
+    uint64_t a = x < 0 ? -(uint64_t)x : (uint64_t)x;
+    uint64_t q = (a * d.r) >> d.sh;                    /* sh = 48 - lz, de 17 a 48 */
+    return x < 0 ? -(int64_t)q : (int64_t)q;
+}
+
 /* Lo que hay que bajar big (>= 0) para que quepa en 15 bits: el menor sh
  * con big >> sh < 0x8000. De una vez, con clz (D159; antes, de bit en bit:
  * en las caras de los modelos con árbol era lo más caro de zxv_3d_add). */
@@ -133,7 +156,7 @@ static int shift15(int64_t big)
     return bits > 15 ? bits - 15 : 0;
 }
 
-void zxv_xform_set(zxv_xform *x, int32_t yaw, int32_t pitch, int32_t roll, zxv_fix px, zxv_fix py, zxv_fix pz)
+void zxv_3d_xform_set(zxv_3d_xform *x, int32_t yaw, int32_t pitch, int32_t roll, zxv_fix px, zxv_fix py, zxv_fix pz)
 {
     zxv_fix cy = zxv_cos(yaw), sy = zxv_sin(yaw), cp = zxv_cos(pitch), sp = zxv_sin(pitch);
     zxv_fix cr = zxv_cos(roll), sr = zxv_sin(roll);
@@ -156,22 +179,22 @@ void zxv_xform_set(zxv_xform *x, int32_t yaw, int32_t pitch, int32_t roll, zxv_f
     x->t.z = pz;
 }
 
-zxv_vec3 zxv_xform_apply(const zxv_xform *x, zxv_vec3 p)
+zxv_3d_vec zxv_3d_xform_apply(const zxv_3d_xform *x, zxv_3d_vec p)
 {
-    zxv_vec3 r;
+    zxv_3d_vec r;
     r.x = (zxv_fix)((((int64_t)x->m[0][0] * p.x + (int64_t)x->m[0][1] * p.y + (int64_t)x->m[0][2] * p.z) >> 16) + x->t.x);
     r.y = (zxv_fix)((((int64_t)x->m[1][0] * p.x + (int64_t)x->m[1][1] * p.y + (int64_t)x->m[1][2] * p.z) >> 16) + x->t.y);
     r.z = (zxv_fix)((((int64_t)x->m[2][0] * p.x + (int64_t)x->m[2][1] * p.y + (int64_t)x->m[2][2] * p.z) >> 16) + x->t.z);
     return r;
 }
 
-void zxv_xform_mul(zxv_xform *out, const zxv_xform *a, const zxv_xform *b)
+void zxv_3d_xform_mul(zxv_3d_xform *out, const zxv_3d_xform *a, const zxv_3d_xform *b)
 {
-    zxv_xform r;
+    zxv_3d_xform r;
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 3; j++)
             r.m[i][j] = fmul(a->m[i][0], b->m[0][j]) + fmul(a->m[i][1], b->m[1][j]) + fmul(a->m[i][2], b->m[2][j]);
-    r.t = zxv_xform_apply(a, b->t);
+    r.t = zxv_3d_xform_apply(a, b->t);
     *out = r;
 }
 
@@ -184,9 +207,9 @@ static void to_cam(zxv_fix x, zxv_fix y, zxv_fix z, int64_t out[3])
 }
 
 /* Un vector de largo 1 (16.16), con la misma dirección. */
-static zxv_vec3 unit(int64_t x, int64_t y, int64_t z)
+static zxv_3d_vec unit(int64_t x, int64_t y, int64_t z)
 {
-    zxv_vec3 r = { 0, 0, 0 };
+    zxv_3d_vec r = { 0, 0, 0 };
     while (x > 0x3FFFFFFF || x < -0x3FFFFFFF || y > 0x3FFFFFFF || y < -0x3FFFFFFF || z > 0x3FFFFFFF ||
            z < -0x3FFFFFFF) {
         x >>= 1;
@@ -208,13 +231,13 @@ void zxv_3d_light(zxv_fix x, zxv_fix y, zxv_fix z, int amb)
     ambient = amb < 0 ? 0 : amb > 4 ? 4 : amb;
 }
 
-void zxv_3d_wireframe(int colour) { wire = colour >= 0 && colour <= 15 ? colour : -1; }
+void zxv_3d_wireframe(int color) { wire = color >= 0 && color <= 15 ? color : -1; }
 
 /* --- El frame -------------------------------------------------------------------------- */
 
 /* La cámara del frame con lo que no son los ángulos ni el sitio (eye: su
  * giro y su sitio). */
-static void begin(const zxv_camera *c, const zxv_xform *eye)
+static void begin(const zxv_3d_camera *c, const zxv_3d_xform *eye)
 {
     cam = *c;
     if (cam.near <= 0)
@@ -242,14 +265,14 @@ static void begin(const zxv_camera *c, const zxv_xform *eye)
     pnorm[3] = pnorm[4] = (int64_t)zxv_isqrt64((uint64_t)(hh * hh + f * f)) + 1;
 }
 
-void zxv_3d_begin(const zxv_camera *c)
+void zxv_3d_begin(const zxv_3d_camera *c)
 {
-    zxv_xform eye;
-    zxv_xform_set(&eye, c->yaw, c->pitch, c->roll, c->pos.x, c->pos.y, c->pos.z);
+    zxv_3d_xform eye;
+    zxv_3d_xform_set(&eye, c->yaw, c->pitch, c->roll, c->pos.x, c->pos.y, c->pos.z);
     begin(c, &eye);
 }
 
-void zxv_3d_begin_xform(const zxv_camera *c, const zxv_xform *eye)
+void zxv_3d_begin_xform(const zxv_3d_camera *c, const zxv_3d_xform *eye)
 {
     if (!eye) {
         zxv_3d_begin(c);
@@ -588,22 +611,27 @@ static int bsp_order(const i16_t (*bsp)[2], int nf)
     return next == nf;
 }
 
+/* Los bits del material que hay (los demás, de una versión de después: el
+ * modelo no vale). */
+#define MAT_KNOWN   (0xFFu | ZXV_3D_TWO_SIDED | ZXV_3D_FLAT | ZXV_3D_DECAL)
+
 /* Un trozo del modelo (zxv_3d.h). */
 typedef struct {
     u16_t vstart, vcount, fcount, zero;
     u32_t fstart;
 } chunk_t;
 
-int zxv_3d_add(const zxv_model *m, const zxv_xform *pos)
+int zxv_3d_add(const zxv_3d_model *m, const zxv_3d_xform *pos)
 {
     /* La cabecera: lo justo para no salirse del bloque (D220: un modelo que
      * no se ve no se mira más; las caras, al hacerlas). */
-    if (!m || ((uintptr_t)m & 3) || !m->nchunks || m->faces_at > m->size ||
+    if (!m || ((uintptr_t)m & 3) || m->magic != ZXV_3D_MAGIC || m->version != ZXV_3D_VERSION || m->reserved ||
+        (m->flags & ~ZXV_3D_HAS_BSP) || m->max_chunk > ZXV_3D_CHUNK || !m->nchunks || m->faces_at > m->size ||
         ((m->flags & ZXV_3D_HAS_BSP) && (m->bsp_at > m->size || (m->bsp_at & 1))))
         return -1;                              /* desalineado, la CPU no lo lee: ni el bloque ni el árbol */
-    zxv_xform id;
+    zxv_3d_xform id;
     if (!pos) {
-        zxv_xform_set(&id, 0, 0, 0, 0, 0, 0);
+        zxv_3d_xform_set(&id, 0, 0, 0, 0, 0, 0);
         pos = &id;
     }
     /* El modelo entero frente a la vista, por la esfera que lo envuelve: si
@@ -647,6 +675,8 @@ int zxv_3d_add(const zxv_model *m, const zxv_xform *pos)
     cv_shift = rbits > 31 ? rbits - 31 : 0;
     int64_t near = cam.near >> cv_shift;
     near = near > 0 ? near : 1;
+    /* Proyectar con zdiv_make32 y zdiv46: z en 32 bits y x · focal en 46. */
+    int proj32 = near <= INT32_MAX && cam.focal >= 0 && cam.focal <= 32767;
     int64_t mc[3][3];
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 3; j++)
@@ -662,6 +692,17 @@ int zxv_3d_add(const zxv_model *m, const zxv_xform *pos)
             small &= mc[i][j] >= INT32_MIN && mc[i][j] <= INT32_MAX;
             mc32[i][j] = (int32_t)mc[i][j];
         }
+    /* Y si mc · escala también cabe en 32 bits (lo normal), la escala va ya
+     * dentro: (mc · v) · escala = (mc · escala) · v, el mismo número entero,
+     * con tres productos de 32 por 32 por eje en vez de uno más de 64 por 32. */
+    int32_t ms[3][3];
+    int scaled = small;
+    for (int i = 0; i < 3 && scaled; i++)
+        for (int j = 0; j < 3; j++) {
+            int64_t p = (int64_t)mc32[i][j] * m->scale;
+            scaled &= p >= INT32_MIN && p <= INT32_MAX;
+            ms[i][j] = (int32_t)p;
+        }
     /* Con el árbol: de qué lado de cada plano está la cámara (de todas las
      * caras, también de las que no se ven), al hacer cada trozo; el orden de
      * dibujo, al final. Las caras guardadas llevan mientras tanto su número
@@ -674,24 +715,33 @@ int zxv_3d_add(const zxv_model *m, const zxv_xform *pos)
     int64_t prev_depth = INT64_MIN;                     /* la de la cara anterior, para las calcas */
     for (int c = 0; c < m->nchunks; c++) {
         int nv = ch[c].vcount;
-        if (nv > ZXV_3D_CHUNK || ch[c].vstart + nv > m->nverts || m->faces_at + ch[c].fstart > m->size)
+        if (nv > m->max_chunk || ch[c].vstart + nv > m->nverts || m->faces_at + ch[c].fstart > m->size)
             return -1;
         const i16_t (*v)[3] = vv + ch[c].vstart;
         for (int i = 0; i < nv; i++) {
             int32_t x = v[i][0], y = v[i][1], z = v[i][2];
             for (int j = 0; j < 3; j++) {
                 int64_t r;
-                if (small)
+                if (scaled)
+                    r = (int64_t)ms[j][0] * x + (int64_t)ms[j][1] * y + (int64_t)ms[j][2] * z;
+                else if (small)
                     r = ((int64_t)mc32[j][0] * x + (int64_t)mc32[j][1] * y + (int64_t)mc32[j][2] * z) * m->scale;
                 else
                     r = mc[j][0] * ((int64_t)x * m->scale) + mc[j][1] * ((int64_t)y * m->scale) +
                         mc[j][2] * ((int64_t)z * m->scale);
-                cv[i][j] = (int32_t)((centre[j] + r / 65536) >> cv_shift);
+                int64_t w = centre[j] + r / 65536;
+                cv[i][j] = (int32_t)(cv_shift ? w >> cv_shift : w);    /* lo normal, sin bajar nada */
             }
             if (inside) {                               /* x / z no cambia con cv_shift */
-                zdiv_t zd = zdiv_make((uint64_t)(cv[i][2] > near ? cv[i][2] : near));
-                sv[i][0] = (int16_t)(cam.cx + zdiv((int64_t)cv[i][0] * cam.focal, zd));
-                sv[i][1] = (int16_t)(cam.cy - zdiv((int64_t)cv[i][1] * cam.focal, zd));
+                if (proj32) {
+                    zdiv_t zd = zdiv_make32((uint32_t)(cv[i][2] > near ? cv[i][2] : near));
+                    sv[i][0] = (int16_t)(cam.cx + zdiv46((int64_t)cv[i][0] * cam.focal, zd));
+                    sv[i][1] = (int16_t)(cam.cy - zdiv46((int64_t)cv[i][1] * cam.focal, zd));
+                } else {
+                    zdiv_t zd = zdiv_make((uint64_t)(cv[i][2] > near ? cv[i][2] : near));
+                    sv[i][0] = (int16_t)(cam.cx + zdiv((int64_t)cv[i][0] * cam.focal, zd));
+                    sv[i][1] = (int16_t)(cam.cy - zdiv((int64_t)cv[i][1] * cam.focal, zd));
+                }
             }
         }
         const uint8_t *f = fdata + ch[c].fstart;
@@ -700,7 +750,8 @@ int zxv_3d_add(const zxv_model *m, const zxv_xform *pos)
             uint16_t mat = (uint16_t)(f[1] | f[2] << 8);
             const uint8_t *idx = f + 3;
             f += 3 + n;
-            if (n < 3 || n > ZXV_3D_FACE_SIDES || k >= m->nfaces || f > (const uint8_t *)m + m->size)
+            if (n < 3 || n > ZXV_3D_FACE_SIDES || k >= m->nfaces || f > (const uint8_t *)m + m->size ||
+                (mat & ~MAT_KNOWN))
                 return -1;
             int bad = 0;
             for (int i = 0; i < n; i++)
@@ -729,26 +780,51 @@ int zxv_3d_add(const zxv_model *m, const zxv_xform *pos)
              * desborda nada): para la normal y para ver si es convexa. */
             const int32_t *p0 = cv[idx[0]];
             int32_t d[ZXV_3D_FACE_SIDES][3];
-            int64_t big = 0;
-            for (int i = 0; i < n; i++)
+            /* Lo normal: las restas caben en 32 bits, y el desplazamiento solo
+             * depende del bit más alto de la mayor (el de todas juntas con o).
+             * Si alguna no cabe, en 64 bits. Los mismos números. */
+            int wide = 0;
+            uint32_t big32 = 0;
+            for (int i = 0; i < n && !wide; i++)
                 for (int j = 0; j < 3; j++) {
-                    int64_t a = (int64_t)cv[idx[i]][j] - p0[j];
-                    a = a < 0 ? -a : a;
-                    big = a > big ? a : big;
+                    int32_t a;
+                    if (__builtin_sub_overflow(cv[idx[i]][j], p0[j], &a)) {
+                        wide = 1;
+                        break;
+                    }
+                    d[i][j] = a;
+                    big32 |= abs32(a);
                 }
-            int sh = shift15(big);
-            for (int i = 0; i < n; i++)
-                for (int j = 0; j < 3; j++)
-                    d[i][j] = (int32_t)(((int64_t)cv[idx[i]][j] - p0[j]) >> sh);
+            if (!wide) {
+                int sh = shift15(big32);
+                if (sh)
+                    for (int i = 0; i < n; i++)
+                        for (int j = 0; j < 3; j++)
+                            d[i][j] >>= sh;
+            } else {
+                int64_t big = 0;
+                for (int i = 0; i < n; i++)
+                    for (int j = 0; j < 3; j++) {
+                        int64_t a = (int64_t)cv[idx[i]][j] - p0[j];
+                        a = a < 0 ? -a : a;
+                        big = a > big ? a : big;
+                    }
+                int sh = shift15(big);
+                for (int i = 0; i < n; i++)
+                    for (int j = 0; j < 3; j++)
+                        d[i][j] = (int32_t)(((int64_t)cv[idx[i]][j] - p0[j]) >> sh);
+            }
             /* La normal de toda la cara (Newell: la suma de d[i] × d[i + 1]):
              * vale con vértices en línea y con caras no convexas, en las que los
-             * tres primeros pueden dar la vuelta. */
+             * tres primeros pueden dar la vuelta. d está en 15 bits (de
+             * -32768 a 32767): cada producto cabe en 32 bits (hasta 2^30); la
+             * resta de dos, no siempre, así que va en 64. */
             int64_t nv[3] = { 0, 0, 0 };
             for (int i = 0; i < n; i++) {
                 const int32_t *a = d[i], *b = d[i + 1 < n ? i + 1 : 0];
-                nv[0] += (int64_t)a[1] * b[2] - (int64_t)a[2] * b[1];
-                nv[1] += (int64_t)a[2] * b[0] - (int64_t)a[0] * b[2];
-                nv[2] += (int64_t)a[0] * b[1] - (int64_t)a[1] * b[0];
+                nv[0] += (int64_t)(a[1] * b[2]) - a[2] * b[1];
+                nv[1] += (int64_t)(a[2] * b[0]) - a[0] * b[2];
+                nv[2] += (int64_t)(a[0] * b[1]) - a[1] * b[0];
             }
             /* Por delante si la normal mira a la cámara: n · p0 < 0. */
             int64_t big0 = 0;
@@ -931,7 +1007,7 @@ void zxv_3d_draw(void)
 
 /* Dónde se ve p con la cámara de cam y view (las del frame, o las de
  * zxv_3d_project un momento). */
-static int project(zxv_vec3 p, int *sx, int *sy, zxv_fix *scale)
+static int project(zxv_3d_vec p, int *sx, int *sy, zxv_fix *scale)
 {
     int64_t q[3];
     to_cam(p.x, p.y, p.z, q);
@@ -952,10 +1028,10 @@ static int project(zxv_vec3 p, int *sx, int *sy, zxv_fix *scale)
     return ok;
 }
 
-int zxv_3d_project(const zxv_camera *c, zxv_vec3 p, int *sx, int *sy, zxv_fix *scale)
+int zxv_3d_project(const zxv_3d_camera *c, zxv_3d_vec p, int *sx, int *sy, zxv_fix *scale)
 {
-    zxv_camera save = cam;
-    zxv_xform vs = view;
+    zxv_3d_camera save = cam;
+    zxv_3d_xform vs = view;
     cam = *c;
     if (cam.near <= 0)
         cam.near = 0x4000;
@@ -963,14 +1039,14 @@ int zxv_3d_project(const zxv_camera *c, zxv_vec3 p, int *sx, int *sy, zxv_fix *s
         cam.focal = 128;
     if (cam.focal > FOCAL_MAX)
         cam.focal = FOCAL_MAX;
-    zxv_xform_set(&view, cam.yaw, cam.pitch, cam.roll, cam.pos.x, cam.pos.y, cam.pos.z);
+    zxv_3d_xform_set(&view, cam.yaw, cam.pitch, cam.roll, cam.pos.x, cam.pos.y, cam.pos.z);
     int ok = project(p, sx, sy, scale);
     cam = save;
     view = vs;
     return ok;
 }
 
-int zxv_3d_point(zxv_vec3 p, int *sx, int *sy, zxv_fix *scale)
+int zxv_3d_point(zxv_3d_vec p, int *sx, int *sy, zxv_fix *scale)
 {
     return project(p, sx, sy, scale);
 }

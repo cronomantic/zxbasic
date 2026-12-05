@@ -49,11 +49,11 @@ int zxv_bank_preload(const char *name);
  * demás vuelven a su valor inicial cada vez que se carga el banco. Esta va
  * en la parte residente, aunque se declare en el banco:
  *
- *   ZXV_RESIDENT static int visits;     // no vuelve a 0 al recargar el banco
+ *   ZXV_BANK_RESIDENT static int visits;     // no vuelve a 0 al recargar el banco
  *
  * Ocupa en el fichero lo que mide (va con los datos con valor inicial):
  * para un búfer grande que debe durar, mejor declararlo en la parte
  * residente. Fuera de un banco no cambia nada. */
-#define ZXV_RESIDENT    __attribute__((section(".data.zxv_resident")))
+#define ZXV_BANK_RESIDENT    __attribute__((section(".data.zxv_resident")))
 
 #endif /* ZXV_BANK_H */

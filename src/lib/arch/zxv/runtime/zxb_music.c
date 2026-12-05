@@ -60,7 +60,7 @@ static void music_frame(void)
 {
     zxv_music_update();
     zxb_beeper_lead =
-        zxv_music_playing() || zxv_sfx_playing(ZXV_SFX_AUTO) || zxb_sample_on() ? ZXV_MUSIC_AHEAD_US : 0;
+        zxv_music_playing() || zxv_music_sfx_playing(ZXV_SFX_AUTO) || zxb_sample_on() ? ZXV_MUSIC_AHEAD_US : 0;
 }
 
 static uint32_t get32(const uint8_t *p)
@@ -199,8 +199,8 @@ void zxb_music_load(zstr s)
     song = 0;
     uint32_t n, top;
     uint8_t *p = load(s, "zxm\0pt3\0vgm\0vgz\0", 0, &n);
-    zxv_music_info_t info;
-    if (zxv_music_info(p, n, &info) == ZXV_MUSIC_NONE) {
+    zxv_music_info info;
+    if (zxv_music_get_info(p, n, &info) == ZXV_MUSIC_NONE) {
         zxb_free(p);
         zxb_ERROR(ERR_LOADING);
     }
@@ -255,13 +255,13 @@ int zxb_music_on(void) { return zxv_music_playing() && !paused; }
 /* SFXLOAD f$: an AYFX bank (.afb) or a single effect (.afx, as a bank of one) */
 void zxb_sfx_load(zstr s)
 {
-    zxv_sfx_stop(ZXV_SFX_AUTO);
+    zxv_music_sfx_stop(ZXV_SFX_AUTO);
     if (bank)
         zxb_free(bank);
     bank = 0;
     uint32_t n;
     uint8_t *p = load(s, "afb\0", 1, &n);
-    if (zxv_sfx_bank(p, n) <= 0) {
+    if (zxv_music_sfx_bank(p, n) <= 0) {
         zxb_free(p);
         zxb_ERROR(ERR_LOADING);
     }
@@ -278,12 +278,12 @@ void zxb_sfx(int n, int channel)
     channel = (int8_t)channel;
     if (!bank)
         zxb_ERROR(ERR_INVALID_ARG);
-    if (channel < -1 || channel > 5 || n < 0 || zxv_sfx_play(n, channel) < 0)
+    if (channel < -1 || channel > 5 || n < 0 || zxv_music_sfx_play(n, channel) < 0)
         zxb_ERROR(ERR_RANGE);
 }
 
-void zxb_sfx_stop(void) { zxv_sfx_stop(ZXV_SFX_AUTO); }
-int zxb_sfx_on(void) { return zxv_sfx_playing(ZXV_SFX_AUTO); }
+void zxb_sfx_stop(void) { zxv_music_sfx_stop(ZXV_SFX_AUTO); }
+int zxb_sfx_on(void) { return zxv_music_sfx_playing(ZXV_SFX_AUTO); }
 
 /* --- The recorded sounds (SAMPLE) --------------------------------------------- */
 

@@ -2470,8 +2470,8 @@ test them.
 
 #### zxvinput.bas
 
-The keyboard and the joysticks at once, as **actions** (up to 16, a bit
-each), for up to four players, `p` 0 to 3: player 0 with the cursors or
+The keyboard and the joysticks at once, as **actions** (up to 32, a bit
+each; 16 before v1.19.0-zxv.10), for up to four players, `p` 0 to 3: player 0 with the cursors or
 Q A O P, Space or M to fire and joystick 0; players 1 to 3, their joystick
 (1 to 3) and the keys you give them. Once a frame, `CTRLUPDATE`; then what is held, what was pressed or
 released in this frame, how long. C: [`zxv_input.h`][l-input].
@@ -2489,12 +2489,15 @@ DO
 LOOP
 ```
 
-**Constants.** The actions of the map of always, the first nine the same
-bits as the buttons of `JOY`: `CTRLRIGHT` 1, `CTRLLEFT` 2, `CTRLDOWN` 4,
-`CTRLUP` 8, `CTRLFIRE` 16, `CTRLFIRE2` 32, `CTRLFIRE3` 64, `CTRLSTART` 128,
-`CTRLSELECT` 256, `CTRLESC` 512, and, only on the joystick, `CTRLFIRE4`
-1024, `CTRLL` 2048 and `CTRLR` 4096 (a game can use the other bits, 8192
-to 32768, for actions of its own). The keys, by their USB code (their place on
+**Constants** (`ULong`). The actions of the map of always, the first twelve
+the same bits as the buttons of `JOY`: `CTRLRIGHT` 1, `CTRLLEFT` 2,
+`CTRLDOWN` 4, `CTRLUP` 8, `CTRLFIRE` 16, `CTRLFIRE2` 32, `CTRLFIRE3` 64,
+`CTRLSTART` 128, `CTRLSELECT` 256, and, only on the joystick, `CTRLFIRE4`
+512, `CTRLL` 1024 and `CTRLR` 2048; then `CTRLESC` 4096 (a game can use the
+other bits, 8192 to 2147483648, for actions of its own). Since
+v1.19.0-zxv.10: before, `CTRLESC` was 512, `CTRLFIRE4` 1024, `CTRLL` 2048
+and `CTRLR` 4096, and a map saved with [CTRLMAP](#ctrlmap) by an earlier
+version does not fit the new one (its size changed). The keys, by their USB code (their place on
 a US keyboard): `KEYA` to `KEYZ` (4-29), `KEY1` to `KEY9` and `KEY0`
 (30-39), `KEYENTER` 40, `KEYESCAPE` 41, `KEYBACKSPACE` 42, `KEYTAB` 43,
 `KEYSPACE` 44, `KEYRIGHTKEY` 79, `KEYLEFTKEY` 80, `KEYDOWNKEY` 81,
@@ -2542,7 +2545,7 @@ Each player starts like this the first time it is used.
 ##### CTRLKEY
 
 ```
-CTRLKEY p, action, slot, k   ' p UByte, action UInteger, slot UByte, k UByte
+CTRLKEY p, action, slot, k   ' p UByte, action ULong, slot UByte, k UByte
 ```
 
 Key `k` does `action` for player `p`, in one of its three places (`slot`):
@@ -2581,7 +2584,7 @@ CTRLKEY 1, CTRLFIRE, 0, KEYLSHIFT
 ##### CTRLBUTTON
 
 ```
-CTRLBUTTON p, action, buttons   ' p UByte, action UInteger, buttons UInteger
+CTRLBUTTON p, action, buttons   ' p UByte, action ULong, buttons UInteger
 ```
 
 The joystick buttons (the bits of [JOY](#joy)) that do `action` for player
@@ -2686,7 +2689,7 @@ before asking what is held.
 ##### CTRLHELD
 
 ```
-CTRLHELD([p])             ' p UByte; gives UInteger
+CTRLHELD([p])             ' p UByte; gives ULong
 ```
 
 The actions held now, added (`CTRLLEFT + CTRLFIRE`...). Test one with
@@ -2711,7 +2714,7 @@ The actions held now, added (`CTRLLEFT + CTRLFIRE`...). Test one with
 ##### CTRLPRESSED
 
 ```
-CTRLPRESSED([p])          ' p UByte; gives UInteger
+CTRLPRESSED([p])          ' p UByte; gives ULong
 ```
 
 The actions that were pressed since the last `CTRLUPDATE`: to fire once a
@@ -2738,7 +2741,7 @@ held when the program started does not.
 ##### CTRLRELEASED
 
 ```
-CTRLRELEASED([p])         ' p UByte; gives UInteger
+CTRLRELEASED([p])         ' p UByte; gives ULong
 ```
 
 The actions that were released in this frame.
@@ -2762,7 +2765,7 @@ The actions that were released in this frame.
 ##### CTRLFRAMES
 
 ```
-CTRLFRAMES(p, action)     ' p UByte, action UInteger; gives UInteger
+CTRLFRAMES(p, action)     ' p UByte, action ULong; gives UInteger
 ```
 
 How many frames `action` has been held; 0 if it is not.
@@ -2792,7 +2795,7 @@ How many frames `action` has been held; 0 if it is not.
 ##### CTRLREPEAT
 
 ```
-CTRLREPEAT(p, actions [, delay, rate])   ' p UByte, the rest UInteger; gives UByte
+CTRLREPEAT(p, actions [, delay, rate])   ' p UByte, actions ULong, delay, rate UInteger; gives UByte
 ```
 
 1 when one of `actions` has just been pressed and, while it is held, every
@@ -3964,7 +3967,7 @@ MODEL3D n, model
 Model `n` from its block (`@NAME(0)`: `obj2c.py --bas` writes it in the
 array `NAME`, and a `SUB NAME_model(n)` that calls this): the vertices, the
 faces, the scale and, with `obj2c.py --bsp`, the tree of the faces, in the
-format of `zxv_model` ([`zxv_3d.h`][l-3d]). It is not copied: it must stay
+format of `zxv_3d_model` ([`zxv_3d.h`][l-3d]). It is not copied: it must stay
 where it is (a global array; arrays start at an address that is a multiple
 of 4, as the block needs).
 
@@ -3979,7 +3982,7 @@ of 4, as the block needs).
 
 | Error | When |
 |---|---|
-| `B Integer out of range` | `n` above 15; `model` 0 or not a multiple of 4; a header with no chunks or faces, or a scale of 0 or less. The faces are checked by `ADD3D` when the model is seen (it gives -1). |
+| `B Integer out of range` | `n` above 15; `model` 0 or not a multiple of 4; not a model of this version (its signature `ZX3D` and version 1), a header with no chunks or faces, or a scale of 0 or less. The faces are checked by `ADD3D` when the model is seen (it gives -1). |
 
 **Example:** see [zxv3d.bas](#zxv3dbas).
 

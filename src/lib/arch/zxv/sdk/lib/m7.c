@@ -12,7 +12,7 @@
  */
 #include "zxv_m7.h"
 
-int zxv_m7_floor_at(const zxv_m7cam *cam, int width, int sx, int sy, zxv_fix *px, zxv_fix *py)
+int zxv_m7cam_floor_at(const zxv_m7cam *cam, int width, int sx, int sy, zxv_fix *px, zxv_fix *py)
 {
     if (!cam || cam->focal <= 0)
         return 0;
@@ -36,7 +36,7 @@ int zxv_m7_floor_at(const zxv_m7cam *cam, int width, int sx, int sy, zxv_fix *px
     return 1;
 }
 
-int zxv_m7_project(const zxv_m7cam *cam, int width, zxv_fix px, zxv_fix py, zxv_fix h, zxv_m7pos *p)
+int zxv_m7cam_project(const zxv_m7cam *cam, int width, zxv_fix px, zxv_fix py, zxv_fix h, zxv_m7cam_pos *p)
 {
     if (!cam || !p || cam->focal <= 0)
         return 0;

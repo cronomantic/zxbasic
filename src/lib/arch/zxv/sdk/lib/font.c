@@ -147,7 +147,7 @@ static int glyph_or_q(const zxv_font *f, uint32_t c)
 
 static int clamp_scale(int s) { return s < 1 ? 1 : s > 8 ? 8 : s; }
 
-int zxv_font_draw(const zxv_font *f, int x, int y, const char *text, int colour, int scale)
+int zxv_font_draw(const zxv_font *f, int x, int y, const char *text, int color, int scale)
 {
     if (!f || !text)
         return x;
@@ -175,7 +175,7 @@ int zxv_font_draw(const zxv_font *f, int x, int y, const char *text, int colour,
                 int e = c + 1;
                 while (e < f->w && pixel(f, i, e, r) == col)
                     e++;
-                int paint = colour >= 0 && colour <= 15 ? colour : col;
+                int paint = color >= 0 && color <= 15 ? color : col;
                 zxv_gfx_rect(gx + c * s, y + r * s, (e - c) * s, s, paint);
                 c = e;
             }

@@ -3,12 +3,12 @@
  *
  * Para meter en el programa (o en un fichero) gráficos, mapas o textos
  * comprimidos y sacarlos cuando hagan falta. Vale lo de cualquier
- * compresor de deflate: un .gz de gzip o 7-Zip (zxv_gunzip, que comprueba
+ * compresor de deflate: un .gz de gzip o 7-Zip (zxv_inflate_gzip, que comprueba
  * su CRC), o deflate sin más, como el de zlib.compressobj(9, zlib.DEFLATED,
  * -15) de Python (zxv_inflate). Comprimir se hace en el PC.
  *
  *   static uint8_t level[16384];
- *   int n = zxv_gunzip(level1_gz, level1_gz_len, level, sizeof level);
+ *   int n = zxv_inflate_gzip(level1_gz, level1_gz_len, level, sizeof level);
  *   if (n < 0)
  *       ...                                     // dañado, o no cabe
  *
@@ -30,10 +30,10 @@ int zxv_inflate(const void *in, uint32_t in_len, void *out, uint32_t out_max);
 
 /* Lo mismo con un .gz (RFC 1952: un solo miembro), comprobando su CRC y su
  * longitud. */
-int zxv_gunzip(const void *in, uint32_t in_len, void *out, uint32_t out_max);
+int zxv_inflate_gzip(const void *in, uint32_t in_len, void *out, uint32_t out_max);
 
 /* Lo que ocupará un .gz descomprimido (lo dice al final), sin
  * descomprimirlo; un error si no parece un .gz. */
-int zxv_gunzip_size(const void *in, uint32_t in_len);
+int zxv_inflate_gzip_size(const void *in, uint32_t in_len);
 
 #endif /* ZXV_INFLATE_H */

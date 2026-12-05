@@ -8,11 +8,11 @@
  * ni da tirones.
  *
  *   zxv_music_play(modulo, tamaño, ZXV_MUSIC_LOOP);
- *   zxv_sfx_bank(banco, tamaño);
+ *   zxv_music_sfx_bank(banco, tamaño);
  *   for (;;) {
  *       ...
  *       if (disparo)
- *           zxv_sfx_play(0, ZXV_SFX_AUTO);
+ *           zxv_music_sfx_play(0, ZXV_SFX_AUTO);
  *       zxv_music_update();
  *       zxv_wait_vblank();
  *   }
@@ -69,11 +69,11 @@ typedef struct {
     int chips;                  /* los AY que usa, por bits: 1 el primero, 3 los dos; 0 ninguno */
     char title[33];
     char author[33];
-} zxv_music_info_t;
+} zxv_music_info;
 
 /* El formato de un módulo, su título y su autor, sin tocarlo. Da el formato
  * (ZXV_MUSIC_NONE si no es ninguno conocido). */
-int zxv_music_info(const void *data, uint32_t size, zxv_music_info_t *info);
+int zxv_music_get_info(const void *data, uint32_t size, zxv_music_info *info);
 
 /* Empieza a tocar un módulo; da su formato o, si no lo reconoce,
  * ZXV_MUSIC_NONE y no toca nada. */
@@ -122,21 +122,21 @@ void zxv_music_update_until(uint32_t t_us);
 /* Los canales: 0-2 los A, B y C del primer AY y 3-5 los del segundo. */
 #define ZXV_SFX_AUTO        (-1)
 
-/* El banco de efectos (.afb) de zxv_sfx_play; da cuántos efectos tiene. */
-int zxv_sfx_bank(const void *data, uint32_t size);
+/* El banco de efectos (.afb) de zxv_music_sfx_play; da cuántos efectos tiene. */
+int zxv_music_sfx_bank(const void *data, uint32_t size);
 /* El efecto n del banco en un canal (o ZXV_SFX_AUTO: uno libre de los de
- * zxv_sfx_channels o, si no hay, el que lleva más tiempo sonando). Da el
+ * zxv_music_sfx_channels o, si no hay, el que lleva más tiempo sonando). Da el
  * canal, o -1 si no existe el efecto. */
-int zxv_sfx_play(int n, int channel);
+int zxv_music_sfx_play(int n, int channel);
 /* Lo mismo, con un efecto suelto (.afx). */
-int zxv_sfx_play_data(const void *data, uint32_t size, int channel);
+int zxv_music_sfx_play_data(const void *data, uint32_t size, int channel);
 /* Para el efecto de un canal (o todos, con ZXV_SFX_AUTO). */
-void zxv_sfx_stop(int channel);
+void zxv_music_sfx_stop(int channel);
 /* Los canales para ZXV_SFX_AUTO (bit n, el canal n). Por defecto, los del
  * AY que no usa la música (o todos, si usa los dos). Un efecto en un canal
  * de la música lo tapa mientras suena. */
-void zxv_sfx_channels(int mask);
+void zxv_music_sfx_channels(int mask);
 /* 1 si suena algún efecto en el canal (o en alguno, con ZXV_SFX_AUTO). */
-int zxv_sfx_playing(int channel);
+int zxv_music_sfx_playing(int channel);
 
 #endif

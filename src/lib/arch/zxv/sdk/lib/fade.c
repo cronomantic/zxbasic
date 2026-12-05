@@ -24,7 +24,7 @@ static int mix1(int a, int b, int k, int n)
     return (2 * (a * n + (b - a) * k) + n) / (2 * n);
 }
 
-uint16_t zxv_rgb_mix(uint16_t a, uint16_t b, int k, int n)
+uint16_t zxv_fade_rgb_mix(uint16_t a, uint16_t b, int k, int n)
 {
     if (n <= 0 || k >= n)
         return b;
@@ -41,7 +41,7 @@ static void apply(void)
     for (int t = 0; t < 4; t++)
         if (mask & (1u << t))
             for (int i = 0; i < 16; i++)
-                pal[t * 16 + i] = zxv_rgb_mix(from[t][i], target[i], step_k, step_n);
+                pal[t * 16 + i] = zxv_fade_rgb_mix(from[t][i], target[i], step_k, step_n);
 }
 
 void zxv_fade_to(const uint16_t to[16], int frames, unsigned tables)
@@ -59,7 +59,7 @@ void zxv_fade_to(const uint16_t to[16], int frames, unsigned tables)
         apply();
 }
 
-void zxv_fade_to_colour(uint16_t rgb, int frames, unsigned tables)
+void zxv_fade_to_color(uint16_t rgb, int frames, unsigned tables)
 {
     uint16_t to[16];
     for (int i = 0; i < 16; i++)

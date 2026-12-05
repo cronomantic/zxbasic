@@ -525,7 +525,7 @@ void zxv_music_moved(const void *song, const void *bank)
 
 /* --- Efectos ----------------------------------------------------------------- */
 
-int zxv_sfx_bank(const void *data, uint32_t size)
+int zxv_music_sfx_bank(const void *data, uint32_t size)
 {
     int n = 0;
     S.bank = data;
@@ -567,30 +567,30 @@ static int start(const uint8_t *p, const uint8_t *end, int channel)
     return ch;
 }
 
-int zxv_sfx_play(int n, int channel)
+int zxv_music_sfx_play(int n, int channel)
 {
     return start(afx_find(S.bank, S.bank_size, n, NULL), S.bank + S.bank_size, channel);
 }
 
-int zxv_sfx_play_data(const void *data, uint32_t size, int channel)
+int zxv_music_sfx_play_data(const void *data, uint32_t size, int channel)
 {
     const uint8_t *p = data;
     return start(size ? p : NULL, p + size, channel);
 }
 
-void zxv_sfx_stop(int channel)
+void zxv_music_sfx_stop(int channel)
 {
     for (int i = 0; i < 6; i++)
         if (channel < 0 || channel == i)
             S.sfx[i].p = NULL;
 }
 
-void zxv_sfx_channels(int mask)
+void zxv_music_sfx_channels(int mask)
 {
     S.sfx_mask = mask & 0x3F;
 }
 
-int zxv_sfx_playing(int channel)
+int zxv_music_sfx_playing(int channel)
 {
     for (int i = 0; i < 6; i++)
         if ((channel < 0 || channel == i) && S.sfx[i].p)

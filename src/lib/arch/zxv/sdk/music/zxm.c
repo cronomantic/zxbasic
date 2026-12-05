@@ -30,6 +30,10 @@ int zxm_init(zxm_t *s, const uint8_t *m, uint32_t n)
     for (int i = 0; i < 8; i++)
         if (m[i] != (uint8_t)sig[i])
             return -1;
+    /* Una 02 de después: más cabecera (se ignora) o algo que hace falta y
+     * este reproductor no sabe hacer (no la toca). */
+    if ((m[ZXM_H_SIZE] | m[ZXM_H_SIZE + 1] << 8) < ZXM_HEADER || (m[ZXM_H_REQUIRED] & ~ZXM_R_KNOWN))
+        return -1;
     uint8_t *p = (uint8_t *)s;
     for (unsigned i = 0; i < sizeof *s; i++)
         p[i] = 0;
@@ -165,8 +169,8 @@ static int read_cell(zxm_t *s, zxm_reader_t *r, zxm_cell_t *c)
     }
     for (int k = 0; k < 2; k++)
         if (c->has & (ZXM_C_FX1 << k)) {
-            c->fx[k] = B(a++);
-            int len = zxm_fx_len(c->fx[k]);
+            int b = B(a++), len = ZXM_FX_PARAM(b);
+            c->fx[k] = (uint8_t)zxm_fx_code(b);     /* uno que no se conoce, 0: no hace nada */
             for (int i = 0; i < 3; i++)
                 c->fxp[k][i] = i < len ? B(a + i) : 0;
             a += (uint32_t)len;

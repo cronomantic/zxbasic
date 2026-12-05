@@ -93,13 +93,18 @@ static inline void zxv_gfx_clip(int x0, int y0, int x1, int y1)
 { ZXV_API_FN(ZXV_API_GFX_CLIP, void (*)(int, int, int, int))(x0, y0, x1, y1); }
 static inline void zxv_gfx_blit(const zxv_bitmap *src, int sx, int sy, int w, int h, int x, int y, int flags)
 { ZXV_API_FN(ZXV_API_GFX_BLIT, void (*)(const zxv_bitmap *, int, int, int, int, int, int, int))(src, sx, sy, w, h, x, y, flags); }
+/* Lo que ocupa un sprite preparado de w x h: lo que da zxv_spr_prepare con
+ * buf NULL, y lo más que ocupará en cualquier 1.x (D221), así que sirve para
+ * reservar su sitio: static uint8_t spr[ZXV_SPR_SIZE(16, 16)]. */
+#define ZXV_SPR_SIZE(w, h)  (8u + (uint32_t)(h) * (((uint32_t)(w) + 7u) / 8u) * 8u)
+
 static inline uint32_t zxv_spr_prepare(const zxv_bitmap *src, int sx, int sy, int w, int h, void *buf)
 { return ZXV_API_FN(ZXV_API_SPR_PREPARE, uint32_t (*)(const zxv_bitmap *, int, int, int, int, void *))(src, sx, sy, w, h, buf); }
-static inline void zxv_spr_draw(const void *spr, int x, int y, int flags, const uint8_t *colours)
-{ ZXV_API_FN(ZXV_API_SPR_DRAW, void (*)(const void *, int, int, int, const uint8_t *))(spr, x, y, flags, colours); }
+static inline void zxv_spr_draw(const void *spr, int x, int y, int flags, const uint8_t *colors)
+{ ZXV_API_FN(ZXV_API_SPR_DRAW, void (*)(const void *, int, int, int, const uint8_t *))(spr, x, y, flags, colors); }
 /* El sprite estirado o encogido a w x h (de 1 a 4096; vecino más cercano). */
-static inline void zxv_spr_draw_scaled(const void *spr, int x, int y, int w, int h, int flags, const uint8_t *colours)
-{ ZXV_API_FN(ZXV_API_SPR_DRAW_SCALED, void (*)(const void *, int, int, int, int, int, const uint8_t *))(spr, x, y, w, h, flags, colours); }
+static inline void zxv_spr_draw_scaled(const void *spr, int x, int y, int w, int h, int flags, const uint8_t *colors)
+{ ZXV_API_FN(ZXV_API_SPR_DRAW_SCALED, void (*)(const void *, int, int, int, int, int, const uint8_t *))(spr, x, y, w, h, flags, colors); }
 static inline int zxv_spr_collide(const void *a, int ax, int ay, const void *b, int bx, int by)
 { return ZXV_API_FN(ZXV_API_SPR_COLLIDE, int (*)(const void *, int, int, const void *, int, int))(a, ax, ay, b, bx, by); }
 static inline void zxv_map_draw(const zxv_tilemap *m, int mx, int my, int x, int y, int w, int h, int filter)
