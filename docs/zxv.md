@@ -36,7 +36,7 @@ that has it.
 | v1.19.0-zxv.7 | `--code-bank`; tile maps (`TILE`... `CELL`); mode 7 (`TEXTURE`, `FLOOR`, `FLOORMAP`, `ROTATE`, `ROTATEMAP`); `PATTERN`, `PATTERNBITS`; the libraries of the ZX-V SDK in BASIC (`zxvinput.bas`... `zxv3d.bas`); 244 KB of user RAM | 0.7.0 or later; some parts, 0.11.0 or later (below) |
 | v1.19.0-zxv.8 | Four joysticks: `JOY(n)` from 0 to 3 and four players in `zxvinput.bas` (`CTRLPAD` from -1 to 3); `JOY` with fire 4, L and R (512, 1024, 2048); 240 KB of user RAM (the memory map of ZX-V 0.12.0) | 0.7.0 or later; joysticks 2 and 3 and fire 4, L and R, 0.12.0 or later (before, 0) |
 | v1.19.0-zxv.9 | `POINT3D`; the 3D of `zxv3d.bas` faster (ZX-V D130); `DECAL3D` faces go just after the face before them; `CTRLPRESSED` counts a quick tap during a long frame (the SDK of ZX-V 0.13.0) | 0.7.0 or later; some parts, 0.11.0 or later; the taps in a long frame, 0.13.0 or later |
-| v1.19.0-zxv.10 | `--stack`; the error reports on the page shown; `MODEL3D n, block` with the model block of `obj2c.py` (signature `ZX3D`, ZX-V D220); `zxvinput.bas` with 32 actions (`CTRLESC` is 4096); the SDK of the frozen ZX-V specification 1.0 | 0.7.0 or later (tested with the ROM of 0.13.0); its 3D models, made with the `obj2c.py` of ZX-V 1.0 or later |
+| v1.19.0-zxv.10 | `--stack`; the error reports on the page shown; `MODEL3D n, block` with the model block of `obj2c.py` (signature `ZX3D`, ZX-V D220); `zxvinput.bas` with 32 actions (`CTRLESC` is 4096); music in `.zxm` version `ZXVMUS02`; the SDK of the frozen ZX-V specification 1.0 | 0.7.0 or later (tested with the ROM of 0.13.0); its 3D models, made with the `obj2c.py` of ZX-V 1.0 or later |
 
 A `.zxv` made with v1.19.0-zxv.4 or older does not load in ZX-V 0.7.0 or
 later (the header of the programs grew): compile it again.
@@ -213,8 +213,7 @@ Works and is tested (`tests/zxv/run.py`):
   line until a key is pressed, as in the Spectrum: the ZX-V BASIC starts again and
   clears the screen. The reports are in English, as in ZX Basic. An error report
   goes on the page shown, also when the program was drawing on the other one
-  (`SCREEN 1` with `PAGE 0`); up to v1.19.0-zxv.9 it went on the drawing page,
-  and the screen stayed as it was, with nothing to read.
+  (`SCREEN 1` with `PAGE 0`).
 
 Speed: a `FOR` loop of a million turns with `LET s = s + i * 2 + 1` takes 0.34
 seconds (about 20 frames), about 90 times the ZX-V BASIC.
@@ -2506,10 +2505,8 @@ the same bits as the buttons of `JOY`: `CTRLRIGHT` 1, `CTRLLEFT` 2,
 `CTRLDOWN` 4, `CTRLUP` 8, `CTRLFIRE` 16, `CTRLFIRE2` 32, `CTRLFIRE3` 64,
 `CTRLSTART` 128, `CTRLSELECT` 256, and, only on the joystick, `CTRLFIRE4`
 512, `CTRLL` 1024 and `CTRLR` 2048; then `CTRLESC` 4096 (a game can use the
-other bits, 8192 to 2147483648, for actions of its own). Since
-v1.19.0-zxv.10: before, `CTRLESC` was 512, `CTRLFIRE4` 1024, `CTRLL` 2048
-and `CTRLR` 4096, and a map saved with [CTRLMAP](#ctrlmap) by an earlier
-version does not fit the new one (its size changed). The keys, by their USB code (their place on
+other bits, 8192 to 2147483648, for actions of its own); these values,
+since v1.19.0-zxv.10. The keys, by their USB code (their place on
 a US keyboard): `KEYA` to `KEYZ` (4-29), `KEY1` to `KEY9` and `KEY0`
 (30-39), `KEYENTER` 40, `KEYESCAPE` 41, `KEYBACKSPACE` 42, `KEYTAB` 43,
 `KEYSPACE` 44, `KEYRIGHTKEY` 79, `KEYLEFTKEY` 80, `KEYDOWNKEY` 81,

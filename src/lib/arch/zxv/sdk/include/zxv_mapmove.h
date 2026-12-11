@@ -52,7 +52,7 @@ typedef struct {
  * izquierda en (*x, *y) primero dx en horizontal y luego dy en vertical
  * (todo en 16.16), parando cada eje en la primera celda que lo bloquea:
  * queda tocándola, sin solaparse. Las plataformas solo paran al bajar si
- * los pies estaban por encima de ellas. Devuelve los ZXV_HIT_ de los lados
+ * los pies estaban por encima de ellas. Devuelve los ZXV_MAPMOVE_HIT_ de los lados
  * que han chocado. Si el rectángulo ya estaba metido en lo sólido, sale
  * por donde se mueve. */
 unsigned zxv_mapmove(const zxv_mapmove_solid *ms, zxv_fix *x, zxv_fix *y, int w, int h, zxv_fix dx, zxv_fix dy,

@@ -60,7 +60,7 @@ static void music_frame(void)
 {
     zxv_music_update();
     zxb_beeper_lead =
-        zxv_music_playing() || zxv_music_sfx_playing(ZXV_SFX_AUTO) || zxb_sample_on() ? ZXV_MUSIC_AHEAD_US : 0;
+        zxv_music_playing() || zxv_music_sfx_playing(ZXV_MUSIC_SFX_AUTO) || zxb_sample_on() ? ZXV_MUSIC_AHEAD_US : 0;
 }
 
 static uint32_t get32(const uint8_t *p)
@@ -255,7 +255,7 @@ int zxb_music_on(void) { return zxv_music_playing() && !paused; }
 /* SFXLOAD f$: an AYFX bank (.afb) or a single effect (.afx, as a bank of one) */
 void zxb_sfx_load(zstr s)
 {
-    zxv_music_sfx_stop(ZXV_SFX_AUTO);
+    zxv_music_sfx_stop(ZXV_MUSIC_SFX_AUTO);
     if (bank)
         zxb_free(bank);
     bank = 0;
@@ -282,8 +282,8 @@ void zxb_sfx(int n, int channel)
         zxb_ERROR(ERR_RANGE);
 }
 
-void zxb_sfx_stop(void) { zxv_music_sfx_stop(ZXV_SFX_AUTO); }
-int zxb_sfx_on(void) { return zxv_music_sfx_playing(ZXV_SFX_AUTO); }
+void zxb_sfx_stop(void) { zxv_music_sfx_stop(ZXV_MUSIC_SFX_AUTO); }
+int zxb_sfx_on(void) { return zxv_music_sfx_playing(ZXV_MUSIC_SFX_AUTO); }
 
 /* --- The recorded sounds (SAMPLE) --------------------------------------------- */
 
