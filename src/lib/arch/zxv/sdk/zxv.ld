@@ -55,10 +55,13 @@ SECTIONS
      * aquí, detrás del BSS, y así cuentan en lo que ocupa el programa. */
     /* ZXVBANKS */
     __zxv_end = .;
-    /* El montón de malloc (picolibc, ver zxvc.c): hasta 32 KB por debajo del
-     * final de la RAM de usuario, que son para la pila. */
+    /* El montón de malloc (picolibc, ver zxvc.c) y el de ZX Basic: hasta
+     * __zxv_stack bytes por debajo del final de la RAM de usuario, que son
+     * para la pila; 32 KB si no se dice otra cosa (D230: -Wl,--defsym=
+     * __zxv_stack=BYTES; zxbc --stack). */
+    PROVIDE(__zxv_stack = 0x8000);
     __heap_start = ALIGN(__zxv_end, 8);
-    __heap_end = ORIGIN(URAM) + LENGTH(URAM) - 0x8000;
+    __heap_end = ORIGIN(URAM) + LENGTH(URAM) - ALIGN(__zxv_stack, 8);
     /* La pila del programa sigue a la de la ROM, que al lanzarlo usa unos
      * 1,2 KB, y el cargador pide 4 KB libres por debajo (STACK_RESERVE en
      * rom/src/files.c): lo que pase de aquí lo rechaza ("No cabe en
@@ -68,4 +71,6 @@ SECTIONS
     PROVIDE(__zxv_stack_min = 0x1800);
     ASSERT(__zxv_end <= ORIGIN(URAM) + LENGTH(URAM) - MAX(0x1800, __zxv_stack_min),
            "el programa no cabe: la imagen, el BSS y las zonas de los bancos dejan menos pila que la que pide (STACK_MIN, 6 KB si no se dice)")
+    ASSERT(__zxv_stack >= MAX(0x1800, __zxv_stack_min),
+           "la pila que deja el montón (__zxv_stack, zxbc --stack) es menor que STACK_MIN (6 KB si no se dice)")
 }

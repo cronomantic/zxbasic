@@ -63,6 +63,7 @@ extern volatile uint32_t *zxb_vram;     /* The drawing page, where the Spectrum 
 /* Before writing on the drawing page: if it is the page shown, wait while
  * the system is still sending it to the screen (spec 4.8, LINK_BUSY). */
 void zxb_vram_wait(void);
+void zxb_draw_on_shown(void);           /* The reports: on the page shown */
 extern int zxb_wpl;                     /* Its 32-bit words per line */
 uint32_t zxb_IN(uint32_t port);         /* The Spectrum ports: keyboard and Kempston */
 

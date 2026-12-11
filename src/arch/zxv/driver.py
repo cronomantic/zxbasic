@@ -43,6 +43,20 @@ LOADING_SCREEN = "loading_screen"  # The option (zxbc --loading-screen FILE)
 EMBED = "embed"  # The option (zxbc --embed FILE, repeated)
 EMBED_NAME_MAX = 63  # The longest file name of ZX-V
 CODE_BANKS = banks.CODE_BANKS  # The option (zxbc --code-bank NAME[@REGION]=FILE, repeated)
+STACK = "stack"  # The option (zxbc --stack BYTES): what the heap leaves for the stack (ZX-V D230)
+STACK_DEFAULT = 0x8000  # 32 KB, PROVIDE(__zxv_stack) of zxv.ld
+STACK_MIN = 0x1800  # 6 KB, the least the SDK's zxv.ld accepts (__zxv_stack_min)
+STACK_MAX = 0x30000  # 192 KB: more would leave no room for a program
+
+
+def stack_option(value) -> int | None:
+    """The bytes of --stack (None if not given), or -1 after an error"""
+    if value is None:
+        return None
+    if not STACK_MIN <= value <= STACK_MAX:
+        errmsg.error(0, f"zxv: --stack {value}: from {STACK_MIN} to {STACK_MAX} bytes (by default, {STACK_DEFAULT})")
+        return -1
+    return (value + 7) & ~7
 
 _banks: banks.Banks | None = None
 
@@ -248,6 +262,12 @@ def build(asm_text: str, output: str, used: list[tuple[str, int]] = ()) -> int:
     if OPTIONS.array_check:
         defines.append("-DZXB_CHECK_ARRAYS")  # --debug-array: zxb_array checks the indexes
 
+    # --stack: the heap ends that many bytes before the end of the user RAM (__zxv_stack of zxv.ld)
+    stack = stack_option(OPTIONS[STACK].value if STACK in OPTIONS else None)
+    if stack == -1:
+        return 1
+    link = [f"-Wl,--defsym=__zxv_stack={stack}"] if stack else []
+
     # The files of --embed: a table the runtime looks in (zxb_embed.c), in the program
     embedded = OPTIONS[EMBED].value if EMBED in OPTIONS else []
     table = embed_table(embedded) if embedded else ""
@@ -303,6 +323,7 @@ def build(asm_text: str, output: str, used: list[tuple[str, int]] = ()) -> int:
             ld,
             "-Wl,--gc-sections",
             "-Wl,--no-warn-rwx-segments",
+            *link,
             os.path.join(sdk, "crt0.S"),
             os.path.join(sdk, "zxvlib.c"),
             *sources,

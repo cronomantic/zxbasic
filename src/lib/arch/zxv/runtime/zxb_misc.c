@@ -116,7 +116,9 @@ static void fail(const char *msg, int test_code)
         buf[n] = 0;
         msg = buf;
     }
+    zxb_draw_on_shown();
 #ifdef ZXB_TEST
+    zxb_report(msg);                    /* On the screen too, for the tests (pagereport) */
     char m[] = "\nERROR ";
     zxb_echo(m, sizeof(m) - 1);
     int len = 0;

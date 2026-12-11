@@ -130,7 +130,13 @@ The program goes in the user RAM of ZX-V, 240 KB from `0x20034000` to
 then the heap, and the last 32 KB are the stack. The heap is all that is left
 (`zxb_mem.c`): strings, local arrays, and what `zxv.bas` and the libraries
 keep (sprites, tiles, maps, textures, the music module, the effects bank,
-fonts). When it is full, the program stops with `4 Out of memory`. The block
+fonts). When it is full, the program stops with `4 Out of memory`. A program
+that needs more heap and does not go deep in calls (recursion, many nested
+`GO SUB` or functions) can leave less stack with `--stack BYTES` (since
+v1.19.0-zxv.10; `__zxv_stack` of the SDK's `zxv.ld`, ZX-V D230): Petit Soccer,
+which uses about 4 KB of stack, is compiled with `--stack 16384`, and its heap
+grows 16 KB. Too little stack is not reported: the program breaks, so leave
+room. Before 6 KB, or less than the SDK's `__zxv_stack_min`, the link fails. The block
 of the Spectrum memory (23296-65535) and the Spectrum screen take about
 49 KB of the program's data. If the code and the data do not leave 6 KB
 for the stack, the link fails ("el programa no cabe", a check of the SDK's
@@ -153,6 +159,7 @@ in the Z80 targets. For ZX-V:
 | `--loading-screen FILE` | A loading screen (below). Since v1.19.0-zxv.5 |
 | `--embed FILE` | A file inside the `.zxv` (below). Since v1.19.0-zxv.6 |
 | `--code-bank NAME[@REGION]=FILE` | A code bank (below). Since v1.19.0-zxv.7 |
+| `--stack BYTES` | What the heap leaves for the stack at the end of the memory: 32768 by default, from 6144 to 196608 (below, "How much memory a program has"). Since v1.19.0-zxv.10 |
 | `-O n` | Only changes the front end: the RISC-V code is not optimised yet |
 
 Refused (the compiler stops with an error):
@@ -173,7 +180,8 @@ without it.
 Accepted, but they do nothing:
 
 - `-S`/`--org`: the program goes where the ROM loads it, `0x20034000`.
-- `-H`/`--heap-size` and `--heap-address`: the heap is all the free memory.
+- `-H`/`--heap-size` and `--heap-address`: the heap is all the free memory
+  (to change what it leaves for the stack, `--stack`).
 - `--debug-memory`: the memory is always checked (`4 Out of memory`).
 - `--headerless`, `-N`/`--zxnext` and `-M`/`--mmap` (no map is written).
 
@@ -202,7 +210,10 @@ Works and is tested (`tests/zxv/run.py`):
 - The libraries below.
 - When the program ends, its report (`0 OK`, or the error) stays on the bottom
   line until a key is pressed, as in the Spectrum: the ZX-V BASIC starts again and
-  clears the screen. The reports are in English, as in ZX Basic.
+  clears the screen. The reports are in English, as in ZX Basic. An error report
+  goes on the page shown, also when the program was drawing on the other one
+  (`SCREEN 1` with `PAGE 0`); up to v1.19.0-zxv.9 it went on the drawing page,
+  and the screen stayed as it was, with nothing to read.
 
 Speed: a `FOR` loop of a million turns with `LET s = s + i * 2 + 1` takes 0.34
 seconds (about 20 frames), about 90 times the ZX-V BASIC.

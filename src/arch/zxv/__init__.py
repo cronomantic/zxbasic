@@ -18,7 +18,7 @@ from src.api.constants import TYPE
 from src.api.options import Action
 from src.arch.z80 import beep
 from src.arch.zxv import backend
-from src.arch.zxv.driver import CODE_BANKS, EMBED, LOADING_SCREEN, finish, reset_code_banks
+from src.arch.zxv.driver import CODE_BANKS, EMBED, LOADING_SCREEN, STACK, finish, reset_code_banks
 from src.arch.zxv.translator import FunctionTranslator, Translator, VarTranslator
 
 __all__ = (
@@ -67,12 +67,22 @@ def add_arguments(parser) -> None:
         "by default) that the banks of that region share. Needs a ZX-V ROM with banks (spec 0.2)",
     )
     OPTIONS(Action.ADD_IF_NOT_DEFINED, name=CODE_BANKS, type=list, default=[])
+    group.add_argument(
+        "--stack",
+        type=int,
+        metavar="BYTES",
+        help="What the heap (strings, arrays, sprites, music...) leaves for the stack at the end of the memory: "
+        "32768 by default. Less stack is more heap, for a program that stops with 4 Out of memory and does not "
+        "go deep in calls (from 6144 to 196608)",
+    )
+    OPTIONS(Action.ADD_IF_NOT_DEFINED, name=STACK, type=int, ignore_none=True)
 
 
 def set_options(options) -> None:
     OPTIONS[LOADING_SCREEN] = options.loading_screen
     OPTIONS[EMBED] = list(options.embed or [])
     OPTIONS[CODE_BANKS] = list(getattr(options, "code_bank", None) or [])
+    OPTIONS[STACK] = getattr(options, "stack", None)
     reset_code_banks()
 
 

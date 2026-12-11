@@ -4,7 +4,8 @@
  * free neighbours joined when a block is freed.
  *
  * The heap goes from the end of the program (__heap_start, zxv.ld) to
- * __heap_end, which leaves 32 KB for the stack.
+ * __heap_end, which leaves 32 KB for the stack (or what zxbc --stack says:
+ * __zxv_stack, ZX-V D230).
  */
 #include "zxb.h"
 
@@ -21,8 +22,13 @@ static header_t *first;
 
 void zxb_mem_init(void)
 {
+    static header_t none;               /* No heap: every block is 4 Out of memory */
     uintptr_t a = ((uintptr_t)__heap_start + 7) & ~(uintptr_t)7;
     uintptr_t b = (uintptr_t)__heap_end & ~(uintptr_t)7;
+    if (b < a + 2 * HDR) {              /* The program reaches the stack of --stack */
+        first = &none;
+        return;
+    }
     first = (header_t *)a;
     *first = (uint32_t)(b - a - HDR);
     *(header_t *)(b - HDR) = 0;

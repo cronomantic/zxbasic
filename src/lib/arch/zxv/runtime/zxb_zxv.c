@@ -111,6 +111,11 @@ static void select_page(int n)
     zxb_vram = (volatile uint32_t *)page_pix(n);
 }
 
+/* The error reports (zxb_misc.c) go on the page shown, also when the program
+ * was drawing on the other one (SCREEN 1 with PAGE 0): there, nothing could
+ * be read and the screen stayed as it was (ZX-V D230). */
+void zxb_draw_on_shown(void) { select_page(REG8(ZXV_V_PAGE) & 1); }
+
 static void clear_page(int n)
 {
     zxb_vram_wait();
