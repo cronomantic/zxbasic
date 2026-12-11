@@ -36,7 +36,7 @@ that has it.
 | v1.19.0-zxv.7 | `--code-bank`; tile maps (`TILE`... `CELL`); mode 7 (`TEXTURE`, `FLOOR`, `FLOORMAP`, `ROTATE`, `ROTATEMAP`); `PATTERN`, `PATTERNBITS`; the libraries of the ZX-V SDK in BASIC (`zxvinput.bas`... `zxv3d.bas`); 244 KB of user RAM | 0.7.0 or later; some parts, 0.11.0 or later (below) |
 | v1.19.0-zxv.8 | Four joysticks: `JOY(n)` from 0 to 3 and four players in `zxvinput.bas` (`CTRLPAD` from -1 to 3); `JOY` with fire 4, L and R (512, 1024, 2048); 240 KB of user RAM (the memory map of ZX-V 0.12.0) | 0.7.0 or later; joysticks 2 and 3 and fire 4, L and R, 0.12.0 or later (before, 0) |
 | v1.19.0-zxv.9 | `POINT3D`; the 3D of `zxv3d.bas` faster (ZX-V D130); `DECAL3D` faces go just after the face before them; `CTRLPRESSED` counts a quick tap during a long frame (the SDK of ZX-V 0.13.0) | 0.7.0 or later; some parts, 0.11.0 or later; the taps in a long frame, 0.13.0 or later |
-| v1.19.0-zxv.10 | `--stack`; the error reports on the page shown; `MODEL3D n, block` with the model block of `obj2c.py` (signature `ZX3D`, ZX-V D220); `zxvinput.bas` with 32 actions (`CTRLESC` is 4096); the SDK of the frozen ZX-V specification 1.0 | 0.7.0 or later (tested with the ROM of 0.13.0); its 3D models, made with the `obj2c.py` of ZX-V 0.14.0 or later |
+| v1.19.0-zxv.10 | `--stack`; the error reports on the page shown; `MODEL3D n, block` with the model block of `obj2c.py` (signature `ZX3D`, ZX-V D220); `zxvinput.bas` with 32 actions (`CTRLESC` is 4096); the SDK of the frozen ZX-V specification 1.0 | 0.7.0 or later (tested with the ROM of 0.13.0); its 3D models, made with the `obj2c.py` of ZX-V 1.0 or later |
 
 A `.zxv` made with v1.19.0-zxv.4 or older does not load in ZX-V 0.7.0 or
 later (the header of the programs grew): compile it again.
