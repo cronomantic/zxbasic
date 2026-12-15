@@ -1,0 +1,6 @@
+[HIT]
+A {0} le quitan {1} puntos. ¡Pobre {0}!
+[YES]
+¡Sí!
+[ROOM]
+La puerta se cierra. Hay un {thing:libro}.

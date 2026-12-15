@@ -294,6 +294,7 @@
 
 /* Las preferencias de la máquina, que guarda la plataforma (spec §7.11). */
 #define ZXV_PREF_NO_CLICK       0x01u   /* las teclas del editor, sin clic */
+#define ZXV_PREF_BOOT_MENU      0x02u   /* arrancar en el menú de arranque (D237) */
 #define ZXV_PREFS_MASK          0x0Fu   /* los bits que pueden tener sentido en una 1.x (los demás, a 0) */
 
 /* El idioma de la máquina: su código ISO 639-1, dos letras minúsculas. */

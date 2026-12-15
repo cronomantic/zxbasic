@@ -1,0 +1,12 @@
+# The texts of sdktexts.bas. After changing them, in this folder:
+#   python3 textpack.py -o texts texts.en.txt texts.es.txt --bas
+# and move texts-es.bin to ../sdktexts.sd
+[HIT]
+{0} loses {1} points. Poor {0}!
+[YES]
+Yes!\n
+[ROOM]
+The door slams shut behind you. On a lectern lies a {thing:book with red
+covers}.
+
+The candle is still warm.

@@ -20,7 +20,7 @@ FILES = ["crt0.S", "zxv.ld", "zxvlib.c", "zxvbank.c", "zxvbankcode.c", "LICENSE"
 HEADERS = ["zxv.h", "zxv_api.h", "zxv_bank.h", "zxv_gfx.h", "zxv_music.h",
            # sdk/lib (ZX-V D111)
            "zxv_math.h", "zxv_m7.h", "zxv_mapmove.h", "zxv_fade.h", "zxv_input.h", "zxv_save.h", "zxv_inflate.h",
-           "zxv_font.h", "zxv_3d.h"]
+           "zxv_font.h", "zxv_3d.h", "zxv_texts.h"]
 
 
 def main() -> int:

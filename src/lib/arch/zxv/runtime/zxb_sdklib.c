@@ -292,6 +292,9 @@ static zxv_font *font(int n)
     return &fonts[n];
 }
 
+/* For zxb_texts.c */
+const zxv_font *zxb_font_of(int n) { return font(n); }
+
 static void font_free(int n)
 {
     if (font_pix[n])

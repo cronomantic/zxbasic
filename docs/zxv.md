@@ -37,6 +37,7 @@ that has it.
 | v1.19.0-zxv.8 | Four joysticks: `JOY(n)` from 0 to 3 and four players in `zxvinput.bas` (`CTRLPAD` from -1 to 3); `JOY` with fire 4, L and R (512, 1024, 2048); 240 KB of user RAM (the memory map of ZX-V 0.12.0) | 0.7.0 or later; joysticks 2 and 3 and fire 4, L and R, 0.12.0 or later (before, 0) |
 | v1.19.0-zxv.9 | `POINT3D`; the 3D of `zxv3d.bas` faster (ZX-V D130); `DECAL3D` faces go just after the face before them; `CTRLPRESSED` counts a quick tap during a long frame (the SDK of ZX-V 0.13.0) | 0.7.0 or later; some parts, 0.11.0 or later; the taps in a long frame, 0.13.0 or later |
 | v1.19.0-zxv.10 | `--stack`; the error reports on the page shown; `MODEL3D n, block` with the model block of `obj2c.py` (signature `ZX3D`, ZX-V D220); `zxvinput.bas` with 32 actions (`CTRLESC` is 4096); music in `.zxm` version `ZXVMUS02`; the SDK of the frozen ZX-V specification 1.0 | 0.7.0 or later (tested with the ROM of 0.13.0); its 3D models, made with the `obj2c.py` of ZX-V 1.0 or later |
+| v1.19.0-zxv.11 | `zxvtexts.bas`: compressed texts, by languages | 0.7.0 or later; its texts, packed with the `textpack.py` of ZX-V 1.1 or later |
 
 A `.zxv` made with v1.19.0-zxv.4 or older does not load in ZX-V 0.7.0 or
 later (the header of the programs grew): compile it again.
@@ -424,7 +425,7 @@ every version from v1.19.0-zxv.1 on, except the libraries of the ZX-V SDK
 | `random.bas`, `round.bas`, `fmath.bas`, `hmirror.bas`, `asc.bas` | `randInt`, `randFixed`, `randomLimit`, `Round`, `fSin`, `fCos`, `fTan`, `fSqrt`, `hMirror`, `asc` |
 | `retrace.bas`, `sinclair.bas` | `waitretrace`; the Sinclair BASIC functions |
 | `zxv.bas` | What is only in ZX-V (below) |
-| `zxvinput.bas`, `zxvsave.bas`, `zxvfade.bas`, `zxvfont.bas`, `zxvinflate.bas`, `zxvmath.bas`, `zxvmapmove.bas`, `zxvm7.bas`, `zxv3d.bas` | The optional libraries of the ZX-V SDK for games (below). Since v1.19.0-zxv.7 |
+| `zxvinput.bas`, `zxvsave.bas`, `zxvfade.bas`, `zxvfont.bas`, `zxvinflate.bas`, `zxvmath.bas`, `zxvmapmove.bas`, `zxvm7.bas`, `zxvtexts.bas`, `zxv3d.bas` | The optional libraries of the ZX-V SDK for games (below). Since v1.19.0-zxv.7 |
 
 ### zxv.bas
 
@@ -2469,6 +2470,7 @@ one, the faces between the dark and the light tone come out plain) and for
 | [`zxvsave.bas`](#zxvsavebas) | Saving the data of a game without losing it in a power cut, and a table of scores |
 | [`zxvfade.bas`](#zxvfadebas) | Palette fades |
 | [`zxvfont.bas`](#zxvfontbas) | Text of any size and colour, proportional |
+| [`zxvtexts.bas`](#zxvtextsbas) | The texts of a game, compressed and by languages. Since v1.19.0-zxv.11 |
 | [`zxvinflate.bas`](#zxvinflatebas) | Data compressed with gzip |
 | [`zxvmapmove.bas`](#zxvmapmovebas) | Moving things through a tile map without going through the walls |
 | [`zxvm7.bas`](#zxvm7bas) | Things on the mode 7 floor |
@@ -2476,7 +2478,7 @@ one, the faces between the dark and the light tone come out plain) and for
 | [`zxvmath.bas`](#zxvmathbas) | Sine, cosine, atan2 and roots with whole numbers, and random numbers with a seed |
 
 `tests/zxv/sdkinput.bas`, `sdksave.bas`, `sdkfade.bas`, `sdkfont.bas`,
-`sdkinflate.bas`, `sdkmath.bas`, `mapmove.bas`, `floorproj.bas` and `sdk3d.bas`
+`sdktexts.bas`, `sdkinflate.bas`, `sdkmath.bas`, `mapmove.bas`, `floorproj.bas` and `sdk3d.bas`
 test them.
 
 #### zxvinput.bas
@@ -3520,6 +3522,293 @@ The height of all the lines of `t$`, in pixels.
 
 **Since:** v1.19.0-zxv.7.
 
+#### zxvtexts.bas
+
+The texts of a game with a lot of them (adventures, role-playing games),
+compressed and by languages. They are written on the PC, one file per
+language, and `textpack.py`, of the ZX-V SDK, packs them; with `--bas` it
+also writes their names:
+
+```sh
+python3 sdk/tools/textpack.py -o texts texts.en.txt texts.es.txt --bas
+```
+
+That leaves `texts.bas` (`txt_kitchen`..., `txt_style_thing`...,
+`txt_signature`), `texts-en.bin` and `texts-es.bin`. Put the `.bin` files on
+the card or inside the program (`--embed texts-en.bin`). How the texts are
+written, with their holes (`{0}`) and styles (`{thing:silver key}`), is in the
+[documentation of the SDK][l-texts]. It includes `zxvfont.bas`.
+
+```basic
+#include <zxvtexts.bas>
+#include "texts.bas"
+DIM n, y AS Integer
+IF TEXTOPEN("texts-en.bin", txt_signature) <> 0 THEN PRINT "No texts": STOP
+FONTROM 0
+TEXTCOLOUR txt_style_thing, 14
+LET n = TEXTWRAP(TEXTGET(txt_kitchen), 240, 0)
+LET y = TEXTDRAW(0, 8, 8, 0, n, 1, 2)
+```
+
+- **Memory:** with the file on the card, only its tables are in the heap (some
+  KB for a long book) and each text is read when you ask for it. A file put in
+  with `--embed` is part of the program: each language you embed takes its
+  size.
+- **Accents:** the texts are UTF-8. The fonts of `zxvfont.bas` draw them;
+  `PRINT` does not (it writes byte by byte): for `PRINT`, texts in ASCII.
+
+**Constants:** the errors of `TEXTOPEN`, `TEXTDATA` -68 (it is not a file of
+`textpack.py`, or it is damaged) and `TEXTOTHER` -69 (its signature is
+another: pack the texts and compile again).
+
+**Errors common to the library:** those of the heap and the strings; see
+[Errors common to every command](#zxvbas).
+
+##### TEXTOPEN
+
+```
+TEXTOPEN(f$ [, signature, whole])     ' f$ String, signature ULong, whole UByte; gives Long
+```
+
+Opens the texts of a language, closing the ones before. Changing the language
+is opening another file.
+
+**Parameters**
+
+| Parameter | Values | What it is |
+|---|---|---|
+| `f$` | a file name | The `.bin`: the file in the current folder or, if it is not there, the embedded one with that name. |
+| `signature` | `txt_signature`, or 0 (if left out) | What its names must be; 0, it is not checked. |
+| `whole` | 0 (if left out) or 1 | With 1, all of it goes to the heap and the file is closed: nothing is read afterwards. |
+
+**Returns:** 0, or a negative number: `TEXTDATA`, `TEXTOTHER` or the one of
+the file (-1 it is not there, -12 there is no card...). With an error no texts
+are open.
+
+**Example:** see [zxvtexts.bas](#zxvtextsbas).
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTCLOSE
+
+```
+TEXTCLOSE
+```
+
+Closes the texts, gives their memory back and empties the holes.
+
+**Example:** `TEXTCLOSE`.
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTCOUNT
+
+```
+TEXTCOUNT()               ' gives UInteger
+```
+
+**Returns:** how many texts there are; 0 if none are open.
+
+**Example:** `IF TEXTCOUNT() = 0 THEN PRINT "No texts"`.
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTHOLE
+
+```
+TEXTHOLE n, t$            ' n UByte, t$ String
+```
+
+What goes in hole `{n}` of every text from now on, until it changes or
+`TEXTCLOSE` or `TEXTOPEN` empty it.
+
+**Parameters**
+
+| Parameter | Values | What it is |
+|---|---|---|
+| `n` | 0-7 | The hole. |
+| `t$` | any | What goes there; `""`, nothing. |
+
+**Errors:** `B Integer out of range` if `n` is above 7.
+
+**Example**
+
+```basic
+TEXTHOLE 0, "Ana"
+TEXTHOLE 1, STR$(12)
+PRINT TEXTPLAIN(TEXTGET(txt_hit))        ' Ana loses 12 points.
+```
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTGET
+
+```
+TEXTGET(id)               ' id UInteger; gives String
+```
+
+Text `id`, with its holes filled. If it has styles, it carries their marks,
+which `TEXTWRAP` and `TEXTDRAW` understand and `TEXTPLAIN` takes out.
+
+**Parameters**
+
+| Parameter | Values | What it is |
+|---|---|---|
+| `id` | 0 to `TEXTCOUNT()` - 1 | Which one: `txt_...` |
+
+**Returns:** the text; `""` if the file cannot be read (the card was taken
+out).
+
+**Errors:** `B Integer out of range` if there is no such text, or none are
+open.
+
+**Example:** see [TEXTHOLE](#texthole).
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTPLAIN
+
+```
+TEXTPLAIN(t$)             ' gives String
+```
+
+**Returns:** the text without the marks of the styles, for `PRINT` or
+`FONTDRAW`.
+
+**Example:** see [TEXTHOLE](#texthole).
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTWRAP
+
+```
+TEXTWRAP(t$, w [, n, scale])          ' w Integer, n Integer, scale UByte; gives Integer
+```
+
+Cuts `t$` into lines without breaking words (only one that does not fit in a
+whole line). It keeps them for `TEXTLINE` and `TEXTDRAW` until the next
+`TEXTWRAP`.
+
+**Parameters**
+
+| Parameter | Values | What it is |
+|---|---|---|
+| `t$` | any | The text, of `TEXTGET` or any other; `CHR$ 10` is a new line. |
+| `w` | 1-32767 | The width: in letters, or in pixels with a font. |
+| `n` | -1 (if left out) or 0-3 | -1: letters of one width, for `PRINT`; 0-3, that font of `zxvfont.bas`. |
+| `scale` | 1 (if left out) to 8 | How many times bigger the font is drawn. |
+
+**Returns:** how many lines there are.
+
+**Errors:** `B Integer out of range` if a value is out of its range; `A Invalid
+argument` if font `n` is not defined.
+
+**Example**
+
+```basic
+DIM i AS Integer
+FOR i = 0 TO TEXTWRAP(TEXTGET(txt_kitchen), 32) - 1
+    PRINT TEXTLINE(i)
+NEXT i
+```
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTLINE
+
+```
+TEXTLINE(i)               ' i UInteger; gives String
+```
+
+**Returns:** line `i`, from 0, of the last `TEXTWRAP`, without the marks of
+the styles.
+
+**Errors:** `B Integer out of range` if there is no such line.
+
+**Example:** see [TEXTWRAP](#textwrap).
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTCOLOUR
+
+```
+TEXTCOLOUR s, c           ' s UByte, c Integer
+```
+
+The colour `TEXTDRAW` gives to style `s`.
+
+**Parameters**
+
+| Parameter | Values | What it is |
+|---|---|---|
+| `s` | 0-15 | 0, what has no style (15, white, at the start); from 1, `txt_style_...` (the first one, 14). |
+| `c` | -1 to 15 | The colour; -1 (`FONTOWN`), those of the font. |
+
+**Errors:** `B Integer out of range` if `s` is above 15; `K Invalid colour` if
+`c` is not -1 to 15.
+
+**Example:** see [zxvtexts.bas](#zxvtextsbas).
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTDRAW
+
+```
+TEXTDRAW(n, x, y, first, count [, scale, leading])
+' n UByte, x, y, first, count Integer, scale, leading UByte; gives Integer
+```
+
+Draws with font `n` `count` lines of the last `TEXTWRAP`, from line `first`
+on, each word in the colour of its style, on the drawing page and with the
+`CLIP` and the `PATTERN`. Draw with the font and the scale of `TEXTWRAP`. A
+long text takes some milliseconds: draw it once, not on every frame.
+
+**Parameters**
+
+| Parameter | Values | What it is |
+|---|---|---|
+| `n` | 0-3 | The font. |
+| `x`, `y` | -32768 to 32767 | The top left corner of the first line. |
+| `first`, `count` | 0 or more | Which lines; the ones that are not there are not drawn. |
+| `scale` | 1 (if left out) to 8 | How many times bigger. |
+| `leading` | 0 (if left out) to 255 | Pixels between lines. |
+
+**Returns:** the `y` of the line after the last one drawn.
+
+**Errors:** `B Integer out of range` and `A Invalid argument`, as in
+`TEXTWRAP`.
+
+**Example:** see [TEXTROWS](#textrows).
+
+**Since:** v1.19.0-zxv.11.
+
+##### TEXTROWS
+
+```
+TEXTROWS(n, h [, scale, leading])     ' n UByte, h Integer, scale, leading UByte; gives Integer
+```
+
+**Returns:** how many lines of font `n` fit in `h` pixels (1 at least): the
+ones of a page.
+
+**Errors:** as in `TEXTDRAW`.
+
+**Example**
+
+```basic
+REM A long text in a box of 80 pixels, page by page
+DIM n, r, p, y AS Integer
+LET n = TEXTWRAP(TEXTGET(txt_book), 240, 0)
+LET r = TEXTROWS(0, 80, 1, 2)
+FOR p = 0 TO n - 1 STEP r
+    CLS
+    LET y = TEXTDRAW(0, 8, 8, p, r, 1, 2)
+    PAUSE 0
+NEXT p
+```
+
+**Since:** v1.19.0-zxv.11.
+
 #### zxvinflate.bas
 
 Data compressed on the PC with gzip (`gzip -9`) or deflate, uncompressed in
@@ -4316,6 +4605,7 @@ they are swapped).
 [l-save]: https://github.com/cronomantic/ZX-V/blob/main/docs/en/sdk/libraries.md#saving-data-zxv_saveh
 [l-fade]: https://github.com/cronomantic/ZX-V/blob/main/docs/en/sdk/libraries.md#palette-fades-zxv_fadeh
 [l-font]: https://github.com/cronomantic/ZX-V/blob/main/docs/en/sdk/libraries.md#fonts-zxv_fonth
+[l-texts]: https://github.com/cronomantic/ZX-V/blob/main/docs/en/sdk/libraries.md#compressed-texts-by-language-zxv_textsh
 [l-inflate]: https://github.com/cronomantic/ZX-V/blob/main/docs/en/sdk/libraries.md#decompressing-zxv_inflateh
 [l-mapmove]: https://github.com/cronomantic/ZX-V/blob/main/docs/en/sdk/libraries.md#moving-through-a-tile-map-zxv_mapmoveh
 [l-m7]: https://github.com/cronomantic/ZX-V/blob/main/docs/en/sdk/libraries.md#objects-on-the-mode-7-floor-zxv_m7h
